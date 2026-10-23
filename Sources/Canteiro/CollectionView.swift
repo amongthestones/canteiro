@@ -47,6 +47,10 @@ struct CollectionView: View {
             .onDeleteCommand {
                 if let id = store.selectedEntry[item.key] { store.trash(item, ids: [id]) }
             }
+            // A row added after the list appears (a new draft) gets the
+            // list's stock height until it's measured, which can be never.
+            // Starting every row at full height leaves nothing to measure.
+            .environment(\.defaultMinListRowHeight, EntryRow.height + 6)
             .frame(width: listWidth)
             .dropDestination(for: URL.self) { urls, _ in
                 let audio = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) == true }

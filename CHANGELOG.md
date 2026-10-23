@@ -4,6 +4,7 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
+- A new entry's row in the list is as tall as the others from the start, with room for its two preview lines.
 - Preview works again on sites using Astro 7. Canteiro runs Astro from its new location and finds a dev server already running for the site on any port, since Astro 7 allows only one per site.
 - Sites on Astro 5 or later (Vite 8, Zod 4, `src/content.config.ts`) keep the extra rules from the Astro schema, such as a list capped at one item.
 - Coming back to Canteiro after `keystatic.config.ts`, `canteiro.json` or the branch changed elsewhere reloads the site, so a form can't save a file in its old format.
