@@ -120,6 +120,32 @@ import Testing
         #expect(log.split(separator: "\n") == ["Edit", "Other", "First"])
     }
 
+    /// When both sides changed the same line, the pull is undone: the
+    /// branch, the local commit and the edits set aside all come back.
+    @Test func aConflictingPullPutsEverythingBack() throws {
+        let (work, remote) = try repo()
+        let other = remote.deletingLastPathComponent().appending(path: "other")
+        try sh(remote.deletingLastPathComponent(), ["clone", "-q", remote.path, other.path])
+        try sh(other, ["config", "user.email", "o@example.com"])
+        try sh(other, ["config", "user.name", "Other"])
+        try "title: Theirs\n".write(to: other.appending(path: "post.yaml"), atomically: true, encoding: .utf8)
+        try sh(other, ["commit", "-q", "-am", "Other"])
+        try sh(other, ["push", "-q"])
+
+        try "title: Ours\n".write(to: work.appending(path: "post.yaml"), atomically: true, encoding: .utf8)
+        try Git.commit(work, paths: ["post.yaml"], message: "Edit")
+        try "draft\n".write(to: work.appending(path: "code.ts"), atomically: true, encoding: .utf8)
+        try sh(work, ["add", "code.ts"])
+        try "draft, edited\n".write(to: work.appending(path: "code.ts"), atomically: true, encoding: .utf8)
+
+        #expect(throws: Git.Failure.self) { try Git.pullRebase(work) }
+        #expect(Git.branch(work) == "main")
+        #expect(try String(contentsOf: work.appending(path: "post.yaml"), encoding: .utf8) == "title: Ours\n")
+        #expect(try String(contentsOf: work.appending(path: "code.ts"), encoding: .utf8) == "draft, edited\n")
+        let log = try Subprocess.run(Git.git, ["-C", work.path, "log", "--format=%s"], timeout: 10).stdoutString
+        #expect(log.split(separator: "\n") == ["Edit", "First"])
+    }
+
     /// Discarding puts an edit back and removes a new file, and the
     /// discarded versions go to the trash, never just away.
     @Test func discardPutsFilesBack() throws {

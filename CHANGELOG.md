@@ -4,6 +4,9 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
+- Several MP3s dropped or picked at once become episodes one after another, each with its own number and guid. Before, they could all get the same number.
+- When Pull and Push hits a line changed both on GitHub and here, the pull is undone and the site's repo is back as it was, instead of stuck halfway.
+- Editing a field keeps the comment lines under it in the frontmatter.
 - A new entry's row in the list is as tall as the others from the start, with room for its two preview lines.
 - Preview works again on sites using Astro 7. Canteiro runs Astro from its new location and finds a dev server already running for the site on any port, since Astro 7 allows only one per site.
 - Sites on Astro 5 or later (Vite 8, Zod 4, `src/content.config.ts`) keep the extra rules from the Astro schema, such as a list capped at one item.

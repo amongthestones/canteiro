@@ -118,9 +118,15 @@ enum Git {
     }
 
     /// Takes GitHub's newer commits under ours, keeping any other work in
-    /// progress aside while it does.
+    /// progress aside while it does. When both sides changed the same lines,
+    /// the rebase is undone, so the repo is back where it was, edits too.
     static func pullRebase(_ site: URL) throws {
-        _ = try run(site, ["pull", "--rebase", "--autostash"], timeout: 90)
+        do {
+            _ = try run(site, ["pull", "--rebase", "--autostash"], timeout: 90)
+        } catch {
+            _ = try? run(site, ["rebase", "--abort"])
+            throw error
+        }
     }
 
     @discardableResult

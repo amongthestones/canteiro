@@ -44,7 +44,9 @@ struct NewEntryButton: View {
         panel.prompt = "Upload"
         panel.message = "Choose the episode's MP3. It goes up to R2, and the length, number and guid fill in."
         guard panel.runModal() == .OK else { return }
-        for file in panel.urls { Task { await store.createEpisode(item, from: file) } }
+        // One at a time: each episode's number comes from the ones before it.
+        let files = panel.urls
+        Task { for file in files { await store.createEpisode(item, from: file) } }
     }
 }
 

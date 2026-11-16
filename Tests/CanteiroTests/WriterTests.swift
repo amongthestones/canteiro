@@ -32,6 +32,15 @@ import Testing
         #expect(out == "---\ntitle: \"Some Values\"\ndraft: true\ntags: [\"life\"]\n---\nBody\n")
     }
 
+    @Test func aCommentUnderAnEditedFieldStays() throws {
+        let raw = "---\ntitle: Old\n# keep this date for the feed\n\ndate: 2026-10-04\n---\nBody\n"
+        let e = try entry(raw, body: true)
+        var data = e.data
+        data["title"] = .string("New")
+        let out = FileWriter.text(for: e, data: data, body: e.body, format: frontmatter)
+        #expect(out == "---\ntitle: New\n# keep this date for the feed\n\ndate: 2026-10-04\n---\nBody\n")
+    }
+
     @Test func listsAndNewKeysInKeystaticStyle() throws {
         let raw = "title: Glossary\n"
         let e = try entry(raw, body: false)

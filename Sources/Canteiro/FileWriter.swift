@@ -49,10 +49,10 @@ enum YAMLSplicer {
             if let chunk = chunks[pair.key], old[pair.key] == pair.value {
                 out += chunk
             } else {
-                // A replaced key keeps the blank lines that followed it.
-                let spacing = chunks[pair.key]?.reversed().prefix(while: \.isEmpty).count ?? 0
+                // A replaced key keeps the blank and comment lines that followed it.
+                let tail = chunks[pair.key]?.reversed().prefix { $0.isEmpty || $0.hasPrefix("#") }.reversed() ?? []
                 out += YAMLEmitter.lines(key: pair.key, value: pair.value, indent: 0)
-                out += Array(repeating: "", count: spacing)
+                out += tail
             }
         }
         while out.last?.isEmpty == true { out.removeLast() }

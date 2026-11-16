@@ -102,6 +102,7 @@ extension EntryEditor {
     static func photoUploader(_ store: SiteStore) -> @MainActor (URL) async throws -> String {
         { [store] file in
             let result = try await Task.detached { try PhotoProcessor.process(file) }.value
+            defer { try? FileManager.default.removeItem(at: result.file.deletingLastPathComponent()) }
             let url = try await store.upload(result.file, key: PhotoProcessor.key(for: file, in: store.config.photoFolder(date: .now)), contentType: "image/webp",
                                              name: file.lastPathComponent)
             return "![](\(url))"

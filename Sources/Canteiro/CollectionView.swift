@@ -55,7 +55,8 @@ struct CollectionView: View {
             .dropDestination(for: URL.self) { urls, _ in
                 let audio = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) == true }
                 guard store.isEpisodes(item), !audio.isEmpty else { return false }
-                for file in audio { Task { await store.createEpisode(item, from: file) } }
+                // One at a time: each episode's number comes from the ones before it.
+                Task { for file in audio { await store.createEpisode(item, from: file) } }
                 return true
             } isTargeted: { dropTargeted = $0 }
             .overlay {
