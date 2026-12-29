@@ -78,7 +78,7 @@ Canteiro sends nothing anywhere except your files to your own R2 bucket and your
 
 ## The name
 
-*Canteiro* is Galician for a stonemason. Canteiro was made for [Among the Stones](https://amongthestones.com). Its icon is a mason's mark, the sign masons cut into the stones they dressed. This one is a tau, taken from the coat of arms of Monforte de Lemos, the Galician town it comes from.
+*Canteiro* is Galician for a stonemason. Canteiro was made for [Among the Stones](https://amongthestones.com). Its icon is a dry stone wall, laid in rows like lines of text. The yellow stone is the one being laid, in the color of the lichen that grows on granite in Galicia.
 
 ## License
 

@@ -59,4 +59,4 @@ Keystatic's `itemLabel` functions can't be read from the config, so lists use th
 
 ## The icon
 
-`Resources/AppIcon.icon` is in Icon Composer's format: a stone fill with a tau cut into it like a mason's mark. `scripts/make-icon.py` draws it, and `package-app.sh` compiles it with Xcode's `actool`, so macOS 26 can show it in its light, dark and tinted styles. Change the script and run it again rather than editing the icon by hand.
+`Resources/AppIcon.icon` is in Icon Composer's format: rows of pale stones on moss green, with one yellow stone in a layer of its own. `scripts/make-icon.py` draws it, and `package-app.sh` compiles it with Xcode's `actool`, so macOS 26 can show it in its light, dark and tinted styles. Change the script and run it again rather than editing the icon by hand.
