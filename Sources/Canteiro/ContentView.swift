@@ -47,7 +47,6 @@ struct ContentView: View {
         }
         .navigationTitle(store.siteName)
         .sheet(isPresented: $showPublish) { PublishSheet() }
-        .sheet(item: $store.newEntryItem) { NewEntrySheet(item: $0) }
         .sheet(isPresented: $store.arrangingSections) { ArrangeSectionsSheet() }
         .onReceive(NotificationCenter.default.publisher(for: AsideHotKey.pressed)) { _ in
             NSApp.activate()

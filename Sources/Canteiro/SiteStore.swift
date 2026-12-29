@@ -56,8 +56,12 @@ final class SiteStore {
     var selectedItem: String? {
         didSet { rememberPlace() }
     }
-    /// The collection a New Entry sheet is open for.
-    var newEntryItem: SchemaItem?
+    /// Entries New Entry made blank this session: their title takes the
+    /// cursor, and one left with no title or text goes to the Trash.
+    private(set) var untitled: Set<Entry.ID> = []
+    /// What an open editor is known by. A rename carries it to the new id,
+    /// so the editor, and the cursor in it, stay put while the file moves.
+    private var editorKeys: [Entry.ID: String] = [:]
     /// Whether the Arrange Sections sheet is open.
     var arrangingSections = false
     var selectedEntry: [String: Entry.ID] = [:] {
@@ -197,7 +201,8 @@ final class SiteStore {
             // and two sites can share them.
             selectedItem = nil
             selectedEntry = [:]
-            newEntryItem = nil
+            untitled = []
+            editorKeys = [:]
             conflicts = []
             saveErrors = [:]
             revisions = [:]
@@ -450,13 +455,71 @@ final class SiteStore {
     /// A new entry named by its title: the file is the title as a slug,
     /// the config's defaults are filled in, and it starts as a draft, so a
     /// publish can't put it on the site half-written.
-    func createEntry(_ item: SchemaItem, title: String, body: String = "", values: [String: FieldValue] = [:]) throws {
+    @discardableResult
+    func createEntry(_ item: SchemaItem, title: String, slug: String? = nil, body: String = "", values: [String: FieldValue] = [:]) throws -> Entry {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         var values = values
         if let slugField = item.slugField { values[slugField] = .string(title) }
         if item.dataFields.contains(where: { $0.key == "draft" && $0.type == "checkbox" }) { values["draft"] = .bool(true) }
-        try create(item, slug: Slug.make(title), data: newData(item, values), body: item.bodyField == nil ? nil : body)
+        return try create(item, slug: slug ?? Slug.make(title), data: newData(item, values), body: item.bodyField == nil ? nil : body)
     }
+
+    /// New Entry: a blank draft, selected, named by its title once it has
+    /// one (see followTitle).
+    func createUntitled(_ item: SchemaItem) {
+        do {
+            untitled.insert(try createEntry(item, title: "", slug: "untitled").id)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// A new entry's slug follows its title until its file is committed,
+    /// while the slug still matches the title it had: one changed by hand
+    /// stays. Taken slugs get -2, -3.
+    func followTitle(_ item: SchemaItem, id: Entry.ID, from old: String, to title: String) {
+        guard let siteURL, item.kind == .collection, let entry = current(item, id: id) else { return }
+        guard !Git.isCommitted(siteURL, String(entry.url.path.dropFirst(siteURL.path.count + 1))) else { return }
+        let last = entry.slug.split(separator: "/").last.map(String.init) ?? entry.slug
+        let blank = { (text: String) in text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let base = { (text: String) in blank(text) ? "untitled" : Slug.make(text) }
+        guard Self.isNumbered(last, base(old)) else { return }
+        let wanted = base(title)
+        var slug = Renamer.slug(wanted, replacing: entry.slug)
+        var n = 2
+        // The entry's own slug isn't taken: "foo-2" stays put when "foo" is another's.
+        while entries[item.key]?.contains(where: { $0.slug == slug && $0.id != id }) == true {
+            slug = Renamer.slug("\(wanted)-\(n)", replacing: entry.slug)
+            n += 1
+        }
+        do {
+            try rename(item, id: id, to: slug)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Whether `slug` is `base`, or `base` made unique as -2, -3.
+    nonisolated static func isNumbered(_ slug: String, _ base: String) -> Bool {
+        guard slug.hasPrefix(base) else { return false }
+        let rest = slug.dropFirst(base.count)
+        return rest.isEmpty || (rest.hasPrefix("-") && rest.count > 1 && rest.dropFirst().allSatisfy(\.isNumber))
+    }
+
+    /// A New Entry left with no title and no text, once something else is
+    /// selected, goes to the Trash.
+    func dropIfBlank(_ item: SchemaItem, id: Entry.ID) {
+        guard untitled.contains(id), selectedEntry[item.key] != id, let entry = current(item, id: id) else { return }
+        let title = item.slugField.flatMap { entry.data[$0]?.string } ?? ""
+        guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              (entry.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        untitled.remove(id)
+        trash(item, ids: [id])
+    }
+
+    /// An editor's identity: its entry as first opened, and the times it
+    /// was reread from disk.
+    func editorKey(_ id: Entry.ID) -> String { "\(editorKeys[id] ?? id)#\(revisions[id] ?? 0)" }
 
     /// The first dated stream of short text: the asides.
     var streamItem: SchemaItem? { schema?.items.first { $0.isStream } }
@@ -700,7 +763,10 @@ final class SiteStore {
         }
         let fresh = try ContentLoader.read(siteURL.appending(path: newFile), slug: slug, site: siteURL, hasBody: item.format.contentField != nil)
         entries[item.key] = (entries[item.key] ?? []).filter { $0.id != id } + [fresh]
-        selectedEntry[item.key] = fresh.id
+        if selectedEntry[item.key] == id { selectedEntry[item.key] = fresh.id }
+        editorKeys[fresh.id] = editorKeys.removeValue(forKey: id) ?? id
+        revisions[fresh.id] = revisions.removeValue(forKey: id)
+        if untitled.remove(id) != nil { untitled.insert(fresh.id) }
         conflicts.remove(id)
         saveErrors[id] = nil
         refreshChanges()

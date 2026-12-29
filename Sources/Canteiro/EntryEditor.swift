@@ -14,6 +14,8 @@ struct EntryEditor: View {
     /// autosave: each save hands in a fresh `entry`, and a field filled
     /// since then must stay where it is.
     @State private var filledAtOpen: Set<String>
+    /// The title the slug was last made from (see SiteStore.followTitle).
+    @State private var followedTitle: String
     /// Blank lines between the frontmatter and the text. Most imported posts
     /// have one; the editor starts at the first real line, and saves put
     /// them back so the file doesn't change for it.
@@ -27,6 +29,18 @@ struct EntryEditor: View {
         _data = State(initialValue: entry.data)
         _text = State(initialValue: parts.text)
         _filledAtOpen = State(initialValue: Set(item.dataFields.map(\.key).filter { !(entry.data[$0]?.isEmpty ?? true) }))
+        _followedTitle = State(initialValue: item.slugField.flatMap { entry.data[$0]?.string } ?? "")
+    }
+
+    private var title: String { item.slugField.flatMap { data[$0]?.string } ?? "" }
+
+    private var fullBody: String? { item.bodyField == nil ? nil : lead + text }
+
+    private func followTitle() {
+        guard title != followedTitle else { return }
+        store.save(item, id: entry.id, data: data, body: fullBody)
+        store.followTitle(item, id: entry.id, from: followedTitle, to: title)
+        followedTitle = title
     }
 
     /// The blank lines at the top of a body, and the rest.
@@ -86,12 +100,19 @@ struct EntryEditor: View {
             check: { store.renameCheck(item, id: entry.id, to: $0) },
             perform: { typed in
                 // Edits so far go with it.
-                store.save(item, id: entry.id, data: data, body: item.bodyField == nil ? nil : lead + text)
+                store.save(item, id: entry.id, data: data, body: fullBody)
                 try store.rename(item, id: entry.id, to: typed)
-            }
+            },
+            titleDone: followTitle,
+            focusTitle: store.untitled.contains(entry.id) && title.isEmpty
         ) : nil)
         .environment(\.assetPlace, store.siteURL.map { AssetPlace(site: $0, item: item, slug: entry.slug) })
-        .autosave(item, id: entry.id, data: data, body: item.bodyField == nil ? nil : lead + text)
+        .onDisappear {
+            store.save(item, id: entry.id, data: data, body: fullBody)
+            followTitle()
+            store.dropIfBlank(item, id: entry.id)
+        }
+        .autosave(item, id: entry.id, data: data, body: fullBody)
     }
 }
 

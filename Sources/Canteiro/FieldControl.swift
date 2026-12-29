@@ -8,6 +8,7 @@ struct FieldControl: View {
     let spec: FieldSpec
     @Binding var value: FieldValue
     var slug: String?
+    @FocusState private var titleFocused: Bool
 
     var body: some View {
         VStack(alignment: inSettingsForm ? .trailing : .leading, spacing: 4) {
@@ -29,6 +30,10 @@ struct FieldControl: View {
                 TextField(spec.title, text: stringBinding, prompt: Text(Placeholder.text(for: spec)))
                     .textFieldStyle(.plain)
                     .labelsHidden()
+                    .focused($titleFocused)
+                    .onSubmit { rename?.titleDone() }
+                    .onChange(of: titleFocused) { if !titleFocused { rename?.titleDone() } }
+                    .task { if rename?.focusTitle == true { titleFocused = true } }
                 // With its own row below, the slug isn't repeated here.
                 if let slug, rename == nil {
                     Text("\(spec.slug?.label ?? "Address"): \(slug)")

@@ -20,6 +20,14 @@ import Testing
         #expect(Renamer.slug("Chapter Two", replacing: "moon-road/chapter-1") == "moon-road/chapter-two")
     }
 
+    @Test func aSlugFollowsItsTitleOnlyWhileItMatches() {
+        #expect(SiteStore.isNumbered("untitled", "untitled"))
+        #expect(SiteStore.isNumbered("untitled-3", "untitled"))
+        #expect(SiteStore.isNumbered("top-10", "top-10"))
+        #expect(!SiteStore.isNumbered("my-own-slug", "testing"))
+        #expect(!SiteStore.isNumbered("testing-", "testing"))
+    }
+
     @Test func movesTheFileItsImagesAndThePathsToThem() throws {
         let item = try item(path: "src/content/posts/*",
                             field: #"{"key":"cover","type":"image","directory":"public/images/posts","publicPath":"/images/posts/"}"#)

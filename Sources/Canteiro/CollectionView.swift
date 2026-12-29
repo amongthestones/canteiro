@@ -70,7 +70,7 @@ struct CollectionView: View {
             Group {
                 if let id = store.selectedEntry[item.key], let entry = store.entries[item.key]?.first(where: { $0.id == id }) {
                     EntryEditor(item: item, entry: entry)
-                        .id("\(entry.id)#\(store.revisions[entry.id] ?? 0)")
+                        .id(store.editorKey(entry.id))
                 } else {
                     ContentUnavailableView("No Entry Selected", systemImage: SidebarView.icon(for: item))
                 }

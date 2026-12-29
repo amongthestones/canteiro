@@ -5,6 +5,10 @@ struct EntryRename {
     let slug: String
     let check: (String) -> SiteStore.RenameCheck?
     let perform: (String) throws -> Void
+    /// The title field was left or Return was pressed in it.
+    var titleDone: () -> Void = {}
+    /// A blank New Entry: the title field takes the cursor.
+    var focusTitle = false
 }
 
 extension EnvironmentValues {

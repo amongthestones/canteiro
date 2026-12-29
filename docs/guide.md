@@ -80,7 +80,7 @@ The Format menu writes the marks for you, with iA Writer's shortcuts. Each one t
 
 ## New entries, search and trash
 
-- **New Entry (⌘N)** asks for a title, shows the address it will make, and creates the file with your config's defaults. If the collection has a `draft` checkbox, the new entry starts as a draft so a publish can't put it on the site half-written. In an aside collection, ⌘N opens the quick aside window instead; in a podcast collection, it asks for an MP3.
+- **New Entry (⌘N)** makes an untitled entry with your config's defaults and puts the cursor in its title. Its slug follows the title each time you leave the title field, until the file is first committed; change the slug by hand and it stays. A new entry left with no title and no text goes to the Trash when you select another one. If the collection has a `draft` checkbox, the new entry starts as a draft so a publish can't put it on the site half-written. In an aside collection, ⌘N opens the quick aside window instead; in a podcast collection, it asks for an MP3.
 - **Search** filters the list by title.
 - **Filter** shows drafts or published entries, or the entries with a given choice in any select field.
 - **Sort** puts the list in its usual order (by date, order number or title), by Last Edited or Date Added (the file's own dates, newest first), or by title. Each list keeps its choice. Sorted by a file date, each row shows that date.
