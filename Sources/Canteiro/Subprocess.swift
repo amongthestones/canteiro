@@ -99,7 +99,9 @@ enum Subprocess {
     private static func drain(_ handle: FileHandle, group: DispatchGroup) -> Buffer {
         let buffer = Buffer()
         group.enter()
-        DispatchQueue.global(qos: .utility).async {
+        // A thread of its own: when the shared queue's threads were all busy,
+        // reading started too late and `run` returned with no output.
+        Thread.detachNewThread {
             buffer.data = handle.readDataToEndOfFile()
             group.leave()
         }
