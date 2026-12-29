@@ -2,7 +2,7 @@
   "fill-specializations": [
     {
       "value": {
-        "solid": "srgb:0.18431,0.20392,0.21569,1.00000"
+        "solid": "srgb:0.87843,0.67451,0.16863,1.00000"
       }
     },
     {
@@ -16,14 +16,14 @@
     {
       "layers": [
         {
-          "image-name": "marked-stone.svg",
-          "name": "marked stone",
+          "image-name": "next-stone.svg",
+          "name": "next stone",
           "glass": true,
           "fill-specializations": [
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.87843,0.67451,0.16863,1.00000"
+                "solid": "srgb:0.92549,0.92941,0.91765,1.00000"
               }
             },
             {
@@ -42,7 +42,7 @@
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.85098,0.85882,0.83922,1.00000"
+                "solid": "srgb:0.87843,0.67451,0.16863,1.00000"
               }
             },
             {
