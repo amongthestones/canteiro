@@ -11,7 +11,7 @@ cd demo
 npm install
 ```
 
-Then in Canteiro, File › Open Site… and choose the `demo` folder. `npm run dev` starts the site for Preview.
+Then in Canteiro, File › Open Site… and choose the `demo` folder. Open in Browser (⌥⌘P) starts the site and shows the entry you're on, or run `npm run dev` yourself.
 
 Publish needs a git repo of the site's own. To try it, copy the folder somewhere outside this repo first and run `git init` there.
 

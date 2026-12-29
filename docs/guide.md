@@ -109,7 +109,7 @@ A placeholder marks the spot while it works, then becomes `![](https://your.publ
 
 ## Podcast episodes
 
-![A show's episode list with the drop zone for an MP3 at the top, and an episode's number, audio address, duration and locked guid](images/podcast-episodes.jpg)
+![A show's episode list with its settings and the drop zone for an MP3 at the top, an episode as a page, and the inspector with its number, audio file, duration and locked guid](images/podcast-episodes.png)
 
 For collections `canteiro.json` names as podcasts. Drop an MP3 on the show's list, or choose New Entry and pick one. Canteiro:
 
@@ -140,7 +140,7 @@ Open in Browser (⌥⌘P, or the Safari button in the toolbar) opens the selecte
 
 ## Publish
 
-![The Publish sheet: the changed files with checkboxes, a colored diff, the suggested commit message and Commit and Push](images/publish.jpg)
+![The Publish sheet: a changed file opened to its word-by-word diff, the suggested commit message, and Commit and Push](images/publish.png)
 
 Publish opens a sheet with every changed file. Open one to see what changed in it: each changed line once, with removed words struck through in red and added words in green. Untick any you don't want in this commit.
 
