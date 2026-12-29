@@ -18,7 +18,7 @@ import Testing
     func readsEveryFile() async throws {
         let schema = try await SchemaLoader.load(site: Self.site)
         #expect(!schema.items.isEmpty)
-        #expect(schema.groups.flatMap(\.items).count == schema.items.count, "every item is in the sidebar once")
+        #expect(schema.groups.flatMap(\.items).count + schema.items.filter { schema.settings(for: $0) != nil }.count == schema.items.count, "every item is in the sidebar once")
         let loaded = SiteStore.readAll(schema, site: Self.site)
         #expect(loaded.problems.isEmpty, "\(loaded.problems)")
         // Every entry with a date has one that parses.

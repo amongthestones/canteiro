@@ -39,15 +39,21 @@ struct ListFilter: Equatable {
     }
 }
 
-/// The filter button over the list. Filled while a filter is on.
-struct ListFilterMenu: View {
+/// The button over the list: its order, then what it shows. Filled while a
+/// filter is on.
+struct ListOptionsMenu: View {
     let item: SchemaItem
     @Binding var filter: ListFilter
+    @Binding var sort: ListSort
 
     var body: some View {
         Menu {
+            Picker("Sort By", selection: $sort) {
+                ForEach(ListSort.options(for: item), id: \.self) { Text($0.label(for: item)) }
+            }
+            .pickerStyle(.inline)
             if ListFilter.hasStatus(item) {
-                Picker("Status", selection: $filter.status) {
+                Picker("Show", selection: $filter.status) {
                     ForEach(ListFilter.Status.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.inline)
@@ -64,19 +70,15 @@ struct ListFilterMenu: View {
                 Button("Show All") { filter = ListFilter() }
             }
         } label: {
-            Label("Filter", systemImage: filter.isActive
+            Label("Sort and Filter", systemImage: filter.isActive
                   ? "line.3.horizontal.decrease.circle.fill"
-                  : "line.3.horizontal.decrease.circle")
+                  : "line.3.horizontal.decrease")
         }
-        .help("Filter the list")
+        .menuIndicator(.hidden)
+        .help("Sort and filter the list")
     }
 
     private func choice(_ key: String) -> Binding<String?> {
         Binding(get: { filter.choices[key] }, set: { filter.choices[key] = $0 })
-    }
-
-    /// Only lists with something to filter by get the button.
-    static func applies(to item: SchemaItem) -> Bool {
-        ListFilter.hasStatus(item) || !ListFilter.choiceFields(of: item).isEmpty
     }
 }

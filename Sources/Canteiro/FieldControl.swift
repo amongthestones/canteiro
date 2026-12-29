@@ -5,6 +5,9 @@ struct FieldControl: View {
     @Environment(\.inSettingsForm) private var inSettingsForm
     @Environment(\.guidField) private var guidField
     @Environment(\.entryRename) private var rename
+    @Environment(\.inInspector) private var inInspector
+    @Environment(\.audioField) private var audioField
+    @Environment(\.audioDuration) private var audioDuration
     let spec: FieldSpec
     @Binding var value: FieldValue
     var slug: String?
@@ -13,7 +16,7 @@ struct FieldControl: View {
     var body: some View {
         VStack(alignment: inSettingsForm ? .trailing : .leading, spacing: 4) {
             control
-            if let description = spec.description, spec.type != "checkbox", !inSettingsForm {
+            if let description = spec.description, spec.type != "checkbox", !inSettingsForm, !inInspector {
                 Text(description)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -49,7 +52,13 @@ struct FieldControl: View {
             }
             .help("Locked: podcast apps track the episode by it")
         case "text", "url":
-            TextInput(spec: spec, text: stringBinding)
+            if spec.key == audioField, inInspector {
+                AudioField(spec: spec, text: stringBinding, duration: audioDuration)
+            } else {
+                TextInput(spec: spec, text: stringBinding)
+            }
+        case "integer" where inInspector:
+            IntegerInput(spec: spec, value: intBinding)
         case "integer":
             TextField(spec.title, value: intBinding, format: .number.grouping(.never), prompt: Text(Placeholder.text(for: spec)))
                 .settingsFieldStyle(inSettingsForm)
@@ -61,7 +70,7 @@ struct FieldControl: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
-                if let description = spec.description, !inSettingsForm {
+                if let description = spec.description, !inSettingsForm, !inInspector {
                     Text(description).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -107,30 +116,62 @@ struct FieldControl: View {
 /// A text field, growing for multiline ones, with a count when there's a limit.
 struct TextInput: View {
     @Environment(\.inSettingsForm) private var inSettingsForm
+    @Environment(\.inInspector) private var inInspector
     let spec: FieldSpec
     @Binding var text: String
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: inSettingsForm ? .trailing : .leading, spacing: 3) {
-            if spec.multiline == true {
-                TextField(spec.title, text: $text, prompt: Text(Placeholder.text(for: spec)), axis: .vertical)
-                    .lineLimit(1...12)
-            } else {
-                TextField(spec.title, text: $text, prompt: Text(Placeholder.text(for: spec)))
+            Group {
+                // In the narrow inspector, text with a limit is worth seeing whole.
+                if spec.multiline == true || (inInspector && spec.maxLength != nil) {
+                    TextField(spec.title, text: $text, prompt: Text(Placeholder.text(for: spec)), axis: .vertical)
+                        .lineLimit(1...12)
+                } else {
+                    TextField(spec.title, text: $text, prompt: Text(Placeholder.text(for: spec)))
+                }
             }
-            if let max = spec.maxLength {
+            .focused($focused)
+            if inInspector {
+                FocusedHelp(spec: spec, focused: focused, count: text.count)
+            } else if let max = spec.maxLength {
                 Text("\(text.count) / \(max)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(text.count > max ? .red : .secondary)
             }
         }
-        .settingsFieldStyle(inSettingsForm)
+        .settingsFieldStyle(inSettingsForm || inInspector)
         .frame(maxWidth: inSettingsForm ? 340 : .infinity, alignment: inSettingsForm ? .trailing : .leading)
         .labelsHidden()
     }
 }
 
+/// A number in the inspector.
+private struct IntegerInput: View {
+    let spec: FieldSpec
+    @Binding var value: Int?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            TextField(spec.title, value: $value, format: .number.grouping(.never), prompt: Text(Placeholder.text(for: spec)))
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
+                .focused($focused)
+            FocusedHelp(spec: spec, focused: focused)
+        }
+    }
+}
+
 extension View {
+    /// A menu is as wide as its choices, except in the inspector, where a
+    /// long one would push past the edge.
+    func menuWidth(_ inInspector: Bool) -> some View {
+        fixedSize(horizontal: !inInspector, vertical: true)
+            .frame(maxWidth: inInspector ? .infinity : nil, alignment: .leading)
+    }
+
     /// Plain in the entry editor, where the form is the page. In a settings
     /// form a borderless value on the right read as fixed text, so it gets
     /// the usual box, with its text from the left like any Mac field.
@@ -147,6 +188,7 @@ extension View {
 }
 
 struct SelectField: View {
+    @Environment(\.inInspector) private var inInspector
     let spec: FieldSpec
     @Binding var value: FieldValue
 
@@ -162,7 +204,7 @@ struct SelectField: View {
             }
         }
         .labelsHidden()
-        .fixedSize()
+        .menuWidth(inInspector)
     }
 }
 
@@ -196,12 +238,24 @@ struct MultiSelectField: View {
     let spec: FieldSpec
     @Binding var value: FieldValue
 
+    var body: some View {
+        FlowLayout(spacing: 6) { MultiSelectTokens(spec: spec, value: $value) }
+    }
+}
+
+/// The tokens and menu on their own, for a layout that holds other things too.
+struct MultiSelectTokens: View {
+    let spec: FieldSpec
+    @Binding var value: FieldValue
+    /// Whether the menu says what it adds, where no label does.
+    var named = false
+
     private var picked: [String] { (value.array ?? []).compactMap(\.string) }
 
     var body: some View {
         let options = spec.options ?? []
         let labels = Dictionary(options.map { ($0.value, $0.label) }, uniquingKeysWith: { a, _ in a })
-        FlowLayout(spacing: 6) {
+        Group {
             ForEach(picked, id: \.self) { key in
                 Token(text: labels[key] ?? key) {
                     value = .array(picked.filter { $0 != key }.map(FieldValue.string))
@@ -214,7 +268,11 @@ struct MultiSelectField: View {
                         Button(option.label) { value = .array((picked + [option.value]).map(FieldValue.string)) }
                     }
                 } label: {
-                    Image(systemName: "plus")
+                    if named, picked.isEmpty {
+                        Label("Add \(spec.title)", systemImage: "plus")
+                    } else {
+                        Image(systemName: "plus")
+                    }
                 }
                 .menuStyle(.button)
                 .buttonStyle(.borderless)
@@ -254,24 +312,24 @@ struct DateField: View {
 
     var body: some View {
         if let date = value.date {
-            DatePicker(spec.title, selection: Binding(get: { date }, set: { value = .date($0, raw: raw($0)) }),
+            DatePicker(spec.title, selection: Binding(get: { date }, set: { value = Self.value($0, spec) }),
                        displayedComponents: spec.type == "date" ? [.date] : [.date, .hourAndMinute])
                 .labelsHidden()
                 .fixedSize()
         } else {
-            Button("Add Date") { value = .date(.now, raw: raw(.now)) }
+            Button("Add Date") { value = Self.value(.now, spec) }
                 .buttonStyle(.link)
         }
     }
 
     /// How Keystatic writes the field: a plain date, or UTC with milliseconds.
-    private func raw(_ date: Date) -> String {
+    static func value(_ date: Date, _ spec: FieldSpec) -> FieldValue {
         if spec.type == "date" {
-            return date.formatted(.iso8601.year().month().day())
+            return .date(date, raw: date.formatted(.iso8601.year().month().day()))
         }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return iso.string(from: date)
+        return .date(date, raw: iso.string(from: date))
     }
 }
 
@@ -400,8 +458,7 @@ struct ConditionalField: View {
 /// ("Description" in the Description field), so say whether it's needed.
 enum Placeholder {
     static func text(for spec: FieldSpec) -> String {
-        let required = spec.validation?.isRequired == true || (spec.validation?.length?.min ?? 0) > 0
-        return required ? "Required" : "Optional"
+        spec.isRequired ? "Required" : "Optional"
     }
 }
 

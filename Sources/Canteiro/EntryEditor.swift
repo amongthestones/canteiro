@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One entry's form, built from its schema, with the body under it. Edits
-/// save themselves (see Autosave).
+/// One entry, built from its schema. With a title and a body it's a page
+/// with an inspector beside it (see EntryPage); else it's a form. Edits save
+/// themselves (see Autosave).
 struct EntryEditor: View {
     @Environment(SiteStore.self) private var store
     @AppStorage("bodyMode") private var bodyMode = BodyMode.markdown
@@ -21,11 +22,20 @@ struct EntryEditor: View {
     /// them back so the file doesn't change for it.
     private let lead: String
 
+    /// Open or closed, once it's been chosen for this collection. Until
+    /// then episodes, which are mostly fields, start with it open.
+    @AppStorage private var inspectorChoice: Bool?
+    @AppStorage("inspectorWidth") private var inspectorWidth = 280.0
+    /// The inspector over the page, when there's no room beside it.
+    @State private var inspectorOver = false
+    @State private var width: CGFloat = 0
+
     init(item: SchemaItem, entry: Entry) {
         self.item = item
         self.entry = entry
         let parts = Self.splitLead(entry.body ?? "")
         lead = parts.lead
+        _inspectorChoice = AppStorage("inspector.\(item.key)")
         _data = State(initialValue: entry.data)
         _text = State(initialValue: parts.text)
         _filledAtOpen = State(initialValue: Set(item.dataFields.map(\.key).filter { !(entry.data[$0]?.isEmpty ?? true) }))
@@ -54,11 +64,10 @@ struct EntryEditor: View {
     /// Decided from the file as opened, so a field doesn't jump when it's
     /// cleared or filled.
     private var split: (main: [FieldSpec], more: [FieldSpec]) {
-        let fields = item.dataFields
+        let fields = item.isPage ? item.inspectorFields : item.dataFields
         guard item.kind == .collection else { return (fields, []) }
         let main = fields.filter { field in
-            field.validation?.isRequired == true
-                || (field.validation?.length?.min ?? 0) > 0
+            field.isRequired
                 || ["slug", "checkbox", "select"].contains(field.type)
                 || filledAtOpen.contains(field.key)
         }
@@ -66,9 +75,92 @@ struct EntryEditor: View {
         return (main, fields.filter { !mainKeys.contains($0.key) })
     }
 
-    var body: some View {
-        let split = split
+    private var isNarrow: Bool { width > 0 && width < inspectorWidth + 380 }
+    private var showsInspector: Bool {
+        isNarrow ? inspectorOver : inspectorChoice ?? store.isEpisodes(item)
+    }
+
+    private func toggleInspector() {
+        if isNarrow { inspectorOver.toggle() } else { inspectorChoice = !showsInspector }
+    }
+
+    private var bodyText: some View {
+        BodyTextView(text: $text, mode: bodyMode, syntax: store.config.extras, look: store.readLook,
+                     uploadPhoto: uploadPhoto, onError: { store.lastError = $0 })
+    }
+
+    private var page: some View {
         ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                EntryHeader(item: item, data: $data,
+                            titleColor: bodyMode == .read ? Color(nsColor: store.readLook.headings) : .primary)
+                bodyText
+            }
+            // One width for both views, so ⌘R doesn't move the text.
+            .frame(maxWidth: store.readLook.width ?? 660, alignment: .leading)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 28)
+            .frame(maxWidth: .infinity)
+        }
+        .background(bodyMode == .read ? store.readLook.background.map(Color.init(nsColor:)) : nil)
+    }
+
+    private var inspector: some View {
+        EntryInspector(main: split.main, more: split.more, data: $data, showMore: $showMore)
+            .frame(width: inspectorWidth)
+            .environment(\.audioField, store.isEpisodes(item) ? store.config.audioField : nil)
+            .environment(\.audioDuration, data[store.config.durationField]?.string)
+    }
+
+    /// With no room beside the page, a panel over it. A click on the page
+    /// puts it away.
+    private var floatingInspector: some View {
+        let shape = RoundedRectangle(cornerRadius: 14)
+        return ZStack(alignment: .trailing) {
+            Color.black.opacity(0.06)
+                .contentShape(Rectangle())
+                .onTapGesture { inspectorOver = false }
+                .accessibilityHidden(true)
+            inspector
+                .clipShape(shape)
+                // The shadow is the panel's alone: on the whole view, every
+                // field in it got one too.
+                .background { shape.fill(.background).shadow(color: .black.opacity(0.22), radius: 12, y: 3) }
+                .overlay { shape.strokeBorder(.separator) }
+                .padding(10)
+        }
+    }
+
+    private var pageAndInspector: some View {
+        HStack(spacing: 0) {
+            page.frame(maxWidth: .infinity)
+            if showsInspector, !isNarrow {
+                ResizeHandle(width: $inspectorWidth, range: 240...400, grows: .left)
+                inspector
+            }
+        }
+        .overlay {
+            if showsInspector, isNarrow { floatingInspector }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                let marked = item.inspectorFields.filter { $0.needsAttention(data[$0.key]) }
+                Button(action: toggleInspector) {
+                    Label("Inspector", systemImage: "sidebar.right")
+                }
+                .badge(marked.count)
+                .help(marked.isEmpty ? "Show or hide the other fields (⌥⌘I)"
+                      : "Check \(marked.map(\.title).formatted()) (⌥⌘I)")
+                .disabled(item.inspectorFields.isEmpty)
+            }
+        }
+        .focusedSceneValue(\.toggleInspector, toggleInspector)
+    }
+
+    private var form: some View {
+        let split = split
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 FieldRows(fields: split.main, data: $data, slug: entry.slug)
                 if !split.more.isEmpty {
@@ -82,8 +174,7 @@ struct EntryEditor: View {
                     Divider()
                 }
                 if item.bodyField != nil {
-                    BodyTextView(text: $text, mode: bodyMode, syntax: store.config.extras, look: store.readLook,
-                                 uploadPhoto: uploadPhoto, onError: { store.lastError = $0 })
+                    bodyText
                         .frame(maxWidth: bodyMode == .read ? store.readLook.width : nil, alignment: .leading)
                         .padding(.top, 18)
                 }
@@ -94,6 +185,12 @@ struct EntryEditor: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(bodyMode == .read ? store.readLook.background.map(Color.init(nsColor:)) : nil)
+    }
+
+    var body: some View {
+        Group {
+            if item.isPage { pageAndInspector } else { form }
+        }
         .environment(\.guidField, store.isEpisodes(item) ? store.config.guidField : nil)
         .environment(\.entryRename, item.kind == .collection ? EntryRename(
             slug: entry.slug,
@@ -132,15 +229,43 @@ extension EntryEditor {
 }
 
 /// Label on the left, control on the right, a hairline between rows: the
-/// header of a Mail message.
+/// header of a Mail message. In the inspector, each label over its control.
 struct FieldRows: View {
     @Environment(\.fieldPath) private var path
     @Environment(\.entryRename) private var rename
+    @Environment(\.inInspector) private var inInspector
     let fields: [FieldSpec]
     @Binding var data: FieldValue
     var slug: String?
 
     var body: some View {
+        if inInspector { stacked } else { grid }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(fields) { field in
+                let control = FieldControl(spec: field, value: $data.field(field), slug: slug)
+                    .environment(\.fieldPath, path.map { $0 + [field.key] })
+                let label = Text(field.title).font(.callout.weight(.medium)).help(field.description ?? "")
+                if field.type == "checkbox" {
+                    HStack {
+                        label
+                        Spacer()
+                        control
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        label
+                        control
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var grid: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 0) {
             ForEach(fields) { field in
                 GridRow {

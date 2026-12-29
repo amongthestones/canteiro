@@ -53,21 +53,3 @@ enum ListSort: String, CaseIterable {
         item.dataFields.contains { $0.type == "integer" }
     }
 }
-
-/// The sort button over the list, beside Filter.
-struct ListSortMenu: View {
-    let item: SchemaItem
-    @Binding var sort: ListSort
-
-    var body: some View {
-        Menu {
-            Picker("Sort By", selection: $sort) {
-                ForEach(ListSort.options(for: item), id: \.self) { Text($0.label(for: item)) }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
-        }
-        .help("Sort the list")
-    }
-}

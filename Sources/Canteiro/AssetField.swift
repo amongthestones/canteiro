@@ -114,6 +114,7 @@ struct AssetField: View {
     @Environment(\.assetPlace) private var place
     @Environment(\.fieldPath) private var path
     @Environment(\.inSettingsForm) private var inSettingsForm
+    @Environment(\.inInspector) private var inInspector
     let spec: FieldSpec
     @Binding var value: FieldValue
     @State private var preview: CGImage?
@@ -143,17 +144,20 @@ struct AssetField: View {
     private func editor(_ place: AssetPlace, _ path: [String]) -> some View {
         let file = value.string.flatMap { place.url(for: $0, spec) }
         let missing = file.map { !FileManager.default.fileExists(atPath: $0.path) } ?? !value.isEmpty
-        return HStack(alignment: .center, spacing: 12) {
+        let shown = isImage && preview != nil && !missing
+        let layout = inInspector ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if isImage, let preview, !missing {
                 Image(decorative: preview, scale: 2)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: 120, maxHeight: 72, alignment: .leading)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.separator))
+                    .frame(maxWidth: inInspector ? .infinity : 120, maxHeight: inInspector ? 180 : 72, alignment: .leading)
             }
             VStack(alignment: inSettingsForm ? .trailing : .leading, spacing: 3) {
-                name.textSelection(.enabled)
+                // In the inspector a picture speaks for itself.
+                if !(inInspector && shown) { name.textSelection(.enabled) }
                 if missing {
                     Label("Not found in the site", systemImage: "exclamationmark.triangle")
                         .font(.caption)
@@ -172,7 +176,7 @@ struct AssetField: View {
                 .font(.caption)
             }
         }
-        .padding(4)
+        .padding(inInspector ? 0 : 4)
         .overlay {
             if dropping {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 2)
@@ -237,7 +241,7 @@ struct AssetField: View {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 240,
+            kCGImageSourceThumbnailMaxPixelSize: 800,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }

@@ -8,7 +8,7 @@ It started as the editor for one site and is in daily use there, but nothing abo
 
 ## What it does
 
-- **Forms from your Keystatic config.** Every collection and singleton gets a sidebar row and a form, with Keystatic's labels, help text, options, defaults and limits. Add a field in Keystatic and it shows up in Canteiro.
+- **Forms from your Keystatic config.** Every collection and singleton gets a place in the sidebar and a form, with Keystatic's labels, help text, options, defaults and limits. Add a field in Keystatic and it shows up in Canteiro.
 - **Edits the files themselves.** No database and no copy of your content. A save changes only the lines you changed, so git diffs stay small, and it never writes over a change made on disk by something else.
 - **Markdown or Read.** Two views of the same text: one with the marks faded, one with them hidden and the result shown. The file is always exactly what you typed.
 - **Photos to R2.** Drop a photo into the body. It's resized, converted to WebP, stripped of its metadata (location included), uploaded and linked.

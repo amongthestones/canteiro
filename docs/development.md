@@ -42,6 +42,7 @@ Keystatic's `itemLabel` functions can't be read from the config, so lists use th
 | `FileWriter.swift` | Writes entries back with the smallest change |
 | `ContentView.swift`, `CollectionView.swift` | The sidebar, lists and layout |
 | `EntryEditor.swift`, `FieldControl.swift`, `SettingsForm.swift` | Forms and field controls |
+| `EntryPage.swift` | The page's header and the inspector, and which fields go in each |
 | `SlugField.swift`, `Renamer.swift` | The slug field, renaming an entry and its redirect |
 | `AssetField.swift` | Image and file fields, and where their files go |
 | `BodyTextView.swift`, `MarkdownStyler.swift` | The body editor and its Markdown and Read views |
@@ -54,7 +55,7 @@ Keystatic's `itemLabel` functions can't be read from the config, so lists use th
 | `PreviewServer.swift` | `astro dev`, for Open in Browser |
 | `Git.swift`, `PublishSheet.swift` | Changes, diffs, commit and push |
 | `BuildWatch.swift` | The build after a push, from GitHub's checks |
-| `ListFilter.swift`, `ListSort.swift`, `NewEntry.swift` | The list filter, the list order and new entries |
+| `ListFilter.swift`, `ListSort.swift`, `ListSearch.swift`, `NewEntry.swift` | The list filter and its menu, the list order, the search field and new entries |
 | `Subprocess.swift` | Running Node, git and `cwebp` |
 
 ## The icon

@@ -17,7 +17,43 @@ struct SiteSchema: Decodable, Sendable {
 
     /// Sidebar groups in the config's order. Anything the config leaves out
     /// of its navigation lands in a last "Other" group, so nothing is hidden.
+    /// A collection's own settings open from its list instead of a row here.
     var groups: [(name: String, items: [SchemaItem])] {
+        let owned = Set(items.compactMap { settings(for: $0)?.key })
+        return allGroups
+            .map { ($0.name, $0.items.filter { !owned.contains($0.key) }) }
+            .filter { !$0.items.isEmpty }
+    }
+
+    /// The singleton with a collection's settings, told by its label:
+    /// "Recipes settings" for Recipes, "Kitchen Table Settings" for Kitchen Table episodes.
+    /// One that matches no collection ("Site settings") keeps its own row.
+    func settings(for item: SchemaItem) -> SchemaItem? {
+        guard item.kind == .collection else { return nil }
+        return items.first { $0.kind == .singleton && owner(ofSettings: $0)?.key == item.key }
+    }
+
+    func owner(ofSettings settings: SchemaItem) -> SchemaItem? {
+        guard settings.kind == .singleton, let name = Self.dropping("settings", from: settings.label) else { return nil }
+        let collections = items.filter { $0.kind == .collection }
+        func same(_ a: String) -> Bool { a.caseInsensitiveCompare(name) == .orderedSame }
+        return collections.first { same($0.label) }
+            ?? collections.first { Self.dropping("episodes", from: $0.label).map(same) ?? false }
+    }
+
+    /// A collection's name in the sidebar. A show with its settings merged
+    /// in is the whole show, so "Kitchen Table episodes" is just Kitchen Table.
+    func name(of item: SchemaItem) -> String {
+        guard settings(for: item) != nil else { return item.label }
+        return Self.dropping("episodes", from: item.label) ?? item.label
+    }
+
+    private static func dropping(_ word: String, from label: String) -> String? {
+        guard label.lowercased().hasSuffix(" " + word) else { return nil }
+        return String(label.dropLast(word.count + 1))
+    }
+
+    private var allGroups: [(name: String, items: [SchemaItem])] {
         guard let navigation else { return [("Content", items)] }
         var listed = Set<String>()
         var result: [(name: String, items: [SchemaItem])] = navigation.map { group in
@@ -66,6 +102,9 @@ struct SchemaItem: Decodable, Sendable, Identifiable, Hashable {
         if format.contentField != nil { return bodyField?.extensionName ?? "mdoc" }
         return format.data == "json" ? "json" : "yaml"
     }
+
+    /// A singleton's one file, which is also its entry's id.
+    var singletonID: String { path + "." + fileExtension }
 
     /// The first date field, used to sort the list newest first.
     var dateField: FieldSpec? {

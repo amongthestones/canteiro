@@ -20,10 +20,11 @@ How Canteiro works, part by part. For what goes in `canteiro.json`, see [canteir
 
 Three columns, like Mail.
 
-- **Sidebar:** your collections and singletons, grouped the way your Keystatic config's `ui.navigation` groups them, with a count beside each collection. Anything the navigation leaves out goes in a last "Other" group, so nothing is hidden. To put the sections in another order, choose View › Arrange Sections… (or right-click a heading) and drag them in the list. The order is kept for each site on this Mac, and Restore Default Order goes back to the config's. Problems reading the site (a file that doesn't parse, a broken `canteiro.json`) are listed at the bottom.
+- **Sidebar:** your collections and singletons, grouped the way your Keystatic config's `ui.navigation` groups them, with a count beside each collection. A singleton named after a collection, such as "Recipes settings" for Recipes or "Kitchen Table Settings" for Kitchen Table episodes, has no row of its own: it's at the top of that collection's list. Anything the navigation leaves out goes in a last "Other" group, so nothing is hidden. To put the sections in another order, choose View › Arrange Sections… (or right-click a heading) and drag them in the list. The order is kept for each site on this Mac, and Restore Default Order goes back to the config's. Problems reading the site (a file that doesn't parse, a broken `canteiro.json`) are listed at the bottom.
 - **List:** a collection's entries, newest first when it has a date field, else by its first number field. Drafts have an orange dot. Each row is the title, the date, and two lines of the text.
-- **Editor:** the entry's fields on top and the body below. Fields that are empty and optional fold under "More fields", so the top stays short. Singletons skip the list and open straight into their form.
-- **Toolbar:** New Entry, the list filter and sort, search, Markdown or Read, Open in Browser, and Publish (with a count of changed files).
+- **Editor:** an entry with a title and a body is a page: its title, its address, a line with the draft status, date and tags (click any of them to change it), and the text. The rest of its fields are in the inspector. An entry without a body, such as an aside, is a form. Singletons skip the list and open straight into their form.
+- **Inspector (⌥⌘I):** the entry's other fields. Empty optional ones fold under "More fields". Each collection remembers whether it's open; podcast episodes start with it open. In a narrow window it opens over the page, and a click on the page closes it. The number on its button counts fields that need attention: required and empty, or too long.
+- **Toolbar:** New Entry, one menu to sort and filter the list, Markdown or Read, Open in Browser, search, the inspector, and Publish (with a count of changed files, gray when there's nothing to publish). On a branch other than `main`, its name shows beside Publish.
 
 ## Fields
 
@@ -31,8 +32,8 @@ Each Keystatic field type gets a native control. The names link to Keystatic's d
 
 | Keystatic field | In Canteiro |
 |---|---|
-| [`text`](https://keystatic.com/docs/fields/text) (one line or multiline), [`url`](https://keystatic.com/docs/fields/url) | a text field, with a character count when the field has a maximum length |
-| [`slug`](https://keystatic.com/docs/fields/slug) | the name in its own row, and the slug in a row under it. In a collection, changing the slug renames the entry when you press Return or leave the field: its file and folders move, and image paths in it follow. A live entry asks first, since links to its old address would break, and gets a redirect when `canteiro.json` names a `redirects` file |
+| [`text`](https://keystatic.com/docs/fields/text) (one line or multiline), [`url`](https://keystatic.com/docs/fields/url) | a text field, with a character count when the field has a maximum length. In the inspector, the count and the field's help text show while you're in it |
+| [`slug`](https://keystatic.com/docs/fields/slug) | the name as the page's title, or in its own row in a form, and the slug under it. In a collection, changing the slug renames the entry when you press Return or leave the field: its file and folders move, and image paths in it follow. A live entry asks first, since links to its old address would break, and gets a redirect when `canteiro.json` names a `redirects` file |
 | [`integer`](https://keystatic.com/docs/fields/integer) | a number field |
 | [`checkbox`](https://keystatic.com/docs/fields/checkbox) | a switch |
 | [`select`](https://keystatic.com/docs/fields/select) | a menu |
@@ -58,7 +59,7 @@ These files are saved into the repo as they are and show up in Publish with the 
 
 ## The body
 
-The body editor grows with its text, so the fields and the body scroll together as one page. Smart quotes and dash substitution are off: markdown is saved as typed.
+The body editor grows with its text, so the title and the body scroll together as one page. Smart quotes and dash substitution are off: markdown is saved as typed.
 
 - **Markdown view:** a monospaced font, with the marks (`#`, `**`, `[`, `](…)`, table pipes) faded but visible.
 - **Read view (⌘R):** a reading font with the marks hidden. Headings are sized, bold and italics shown, links underlined, quotes and list markers set back, and tables laid out in columns with `:---:` alignment. A photo on a line of its own shows in place of its `![](…)` line once it has loaded from its address. Switch to Markdown to edit the line.
@@ -81,8 +82,8 @@ The Format menu writes the marks for you, with iA Writer's shortcuts. Each one t
 ## New entries, search and trash
 
 - **New Entry (⌘N)** makes an untitled entry with your config's defaults and puts the cursor in its title. Its slug follows the title each time you leave the title field, until the file is first committed; change the slug by hand and it stays. A new entry left with no title and no text goes to the Trash when you select another one. If the collection has a `draft` checkbox, the new entry starts as a draft so a publish can't put it on the site half-written. In an aside collection, ⌘N opens the quick aside window instead; in a podcast collection, it asks for an MP3.
-- **Search** filters the list by title.
-- **Filter** shows drafts or published entries, or the entries with a given choice in any select field.
+- **Search** (the magnifying glass, or ⌥⌘F) opens a field over the list and filters it by title. Escape closes it.
+- **Filter**, in the same menu as Sort, shows drafts or published entries, or the entries with a given choice in any select field.
 - **Sort** puts the list in its usual order (by date, order number or title), by Last Edited or Date Added (the file's own dates, newest first), or by title. Each list keeps its choice. Sorted by a file date, each row shows that date.
 - **Move to Trash** (Delete, or right-click) moves the file to the Finder's Trash, so a slip can be put back from there, or from git until it's published.
 
@@ -149,7 +150,7 @@ It commits exactly the files you picked, nothing else that's staged, and pushes 
 
 ### Branches
 
-The branch menu in the toolbar shows the branch you're on, and Publish commits to it. Pick another to switch: the whole site reloads from that branch, config included. Branches that are only on GitHub are listed under Only on GitHub; picking one brings it down and switches to it. A post published on a branch other than the one your host builds from won't go live until that branch is merged.
+File › Branch ticks the branch you're on, and Publish commits to it. On any branch but `main` (or `master`), the same menu is in the toolbar too, beside Publish. Pick another branch to switch: the whole site reloads from that branch, config included. Branches that are only on GitHub are listed under Only on GitHub; picking one brings it down and switches to it. A post published on a branch other than the one your host builds from won't go live until that branch is merged.
 
 To try things before they go live, choose Make a Staging Branch. It's there until the site has a `staging` branch: Canteiro starts one from `main`, pushes it to GitHub and switches to it. Publish there, look at the host's preview of the branch (with Cloudflare Pages, `staging.<project>.pages.dev`), and merge it into `main` when it's right. That's the only branch Canteiro makes; any others you make with git show up in the menu.
 
@@ -176,6 +177,7 @@ The bucket and public address belong to the site and come from its `canteiro.jso
 | ⌘↩ | Save the aside |
 | ⌘S | Save now |
 | ⌘R | Switch between Markdown and Read |
+| ⌥⌘I | Show or hide the inspector |
 | ⌥⌘P | Open the entry in the browser |
 | ⌘O | Open a site |
 | ⌘1 to ⌘9 | Open a recent site (File › Open Recent) |

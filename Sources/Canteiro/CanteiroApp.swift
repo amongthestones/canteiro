@@ -66,6 +66,8 @@ struct CanteiroApp: App {
                 Button("Reload Site") { store.reload() }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(store.siteURL == nil)
+                Menu("Branch") { BranchItems(store: store) }
+                    .disabled(store.branch == nil)
             }
         }
     }
@@ -107,6 +109,8 @@ private struct BodyModeCommand: Commands {
                 bodyMode = bodyMode == .read ? .markdown : .read
             }
             .keyboardShortcut("r")
+            InspectorCommand()
+            SearchCommand()
             OpenInBrowserButton(inMenu: true)
                 .environment(store)
                 .environment(server)

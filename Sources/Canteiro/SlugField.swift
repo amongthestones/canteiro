@@ -21,6 +21,9 @@ extension EnvironmentValues {
 struct SlugField: View {
     let spec: FieldSpec
     let rename: EntryRename
+    /// Under a page's title: the text around it sets its font, and its help
+    /// shows only while you're in it.
+    var quiet = false
     @State private var text = ""
     @State private var asking: SiteStore.RenameCheck?
     @State private var error: String?
@@ -30,14 +33,15 @@ struct SlugField: View {
         VStack(alignment: .leading, spacing: 3) {
             TextField(spec.slug?.label ?? "Slug", text: $text)
                 .textFieldStyle(.plain)
-                .font(.body.monospaced())
+                .font(quiet ? .callout : .body.monospaced())
+                .opacity(quiet && !focused ? 0.6 : 1)
                 .labelsHidden()
                 .focused($focused)
                 .onSubmit(commit)
                 .onChange(of: focused) { if !focused { commit() } }
             if let error {
                 Text(error).font(.caption).foregroundStyle(.red)
-            } else if let description = spec.slug?.description {
+            } else if !quiet || focused, let description = spec.slug?.description {
                 Text(description)
                     .font(.caption)
                     .foregroundStyle(.secondary)

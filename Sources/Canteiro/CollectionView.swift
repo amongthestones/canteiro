@@ -6,6 +6,7 @@ struct CollectionView: View {
     @Environment(SiteStore.self) private var store
     let item: SchemaItem
     @State private var search = ""
+    @State private var isSearching = false
     @AppStorage("listWidth") private var listWidth = 320.0
     @State private var dropTargeted = false
     @State private var filter = ListFilter()
@@ -23,12 +24,26 @@ struct CollectionView: View {
         return all.filter { SiteStore.title(of: $0, item: item).localizedCaseInsensitiveContains(search) }
     }
 
+    /// The collection's own settings, a row at the top of its list.
+    private var settings: SchemaItem? { store.schema?.settings(for: item) }
+    private var name: String { store.schema?.name(of: item) ?? item.label }
+
+    private func toggleSearch() {
+        search = ""
+        isSearching.toggle()
+    }
+
     var body: some View {
         @Bindable var store = store
         // The list keeps the width you drag it to, like Mail's. (HSplitView
         // sized it from its largest allowed width and squeezed the sidebar.)
         HStack(spacing: 0) {
             List(selection: $store.selectedEntry[item.key]) {
+                if let settings, search.isEmpty, !filter.isActive {
+                    Label(settings.label, systemImage: "slider.horizontal.3")
+                        .foregroundStyle(.secondary)
+                        .tag(settings.singletonID)
+                }
                 if store.isEpisodes(item) {
                     EpisodeDropHint(targeted: dropTargeted)
                 }
@@ -37,7 +52,7 @@ struct CollectionView: View {
                 }
             }
             .contextMenu(forSelectionType: Entry.ID.self) { ids in
-                if !ids.isEmpty {
+                if !ids.isEmpty, !ids.contains(settings?.singletonID ?? "") {
                     Button("Move to Trash", systemImage: "trash", role: .destructive) {
                         store.trash(item, ids: ids)
                     }
@@ -51,6 +66,13 @@ struct CollectionView: View {
             // list's stock height until it's measured, which can be never.
             // Starting every row at full height leaves nothing to measure.
             .environment(\.defaultMinListRowHeight, EntryRow.height + 6)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if isSearching {
+                    ListSearchField(text: $search, prompt: "Search \(item.label)") { isSearching = false }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+            }
             .frame(width: listWidth)
             .dropDestination(for: URL.self) { urls, _ in
                 let audio = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .audio) == true }
@@ -68,7 +90,9 @@ struct CollectionView: View {
             ResizeHandle(width: $listWidth, range: 240...440)
 
             Group {
-                if let id = store.selectedEntry[item.key], let entry = store.entries[item.key]?.first(where: { $0.id == id }) {
+                if let settings, store.selectedEntry[item.key] == settings.singletonID {
+                    SingletonView(item: settings)
+                } else if let id = store.selectedEntry[item.key], let entry = store.entries[item.key]?.first(where: { $0.id == id }) {
                     EntryEditor(item: item, entry: entry)
                         .id(store.editorKey(entry.id))
                 } else {
@@ -78,16 +102,17 @@ struct CollectionView: View {
             .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationSubtitle(filter.isActive
-            ? "\(item.label) · \(entries.count) of \(store.entries[item.key]?.count ?? 0)"
-            : "\(item.label) · \(store.entries[item.key]?.count ?? 0)")
+            ? "\(name) · \(entries.count) of \(store.entries[item.key]?.count ?? 0)"
+            : "\(name) · \(store.entries[item.key]?.count ?? 0)")
         .toolbar {
             ToolbarItem(placement: .navigation) { NewEntryButton() }
-            if ListFilterMenu.applies(to: item) {
-                ToolbarItem(placement: .navigation) { ListFilterMenu(item: item, filter: $filter) }
+            ToolbarItem(placement: .navigation) { ListOptionsMenu(item: item, filter: $filter, sort: $sort) }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Search", systemImage: "magnifyingglass", action: toggleSearch)
+                    .help("Search the list (⌥⌘F)")
             }
-            ToolbarItem(placement: .navigation) { ListSortMenu(item: item, sort: $sort) }
         }
-        .searchable(text: $search, placement: .toolbar, prompt: "Search \(item.label)")
+        .focusedSceneValue(\.searchList, toggleSearch)
         .onAppear {
             if store.selectedEntry[item.key] == nil { store.selectedEntry[item.key] = entries.first?.id }
         }
@@ -199,7 +224,6 @@ struct SingletonView: View {
                                        description: Text("\(item.path).\(item.fileExtension) doesn't exist yet."))
             }
         }
-        .navigationSubtitle(item.label)
     }
 }
 

@@ -36,6 +36,10 @@ final class SiteStore {
     private(set) var changes: [GitChange] = []
     /// The checked-out branch, for the toolbar.
     private(set) var branch: String?
+    /// The branches to switch to: here, and only on GitHub.
+    private(set) var branches: (local: [String], remote: [String]) = ([], [])
+    /// On a branch other than the usual one, worth showing in the toolbar.
+    var isOnSideBranch: Bool { branch.map { !["main", "master"].contains($0) } ?? false }
     /// The config and branch the site was last loaded from, to notice when
     /// they change outside the app.
     private var loadedFrom: LoadedFrom?
@@ -142,10 +146,20 @@ final class SiteStore {
         UserDefaults.standard.set(data, forKey: Self.placeKey(siteURL))
     }
 
+    /// Whether a collection's list has this row: an entry or its settings.
+    private func isInList(_ key: String, _ id: Entry.ID, _ schema: SiteSchema?) -> Bool {
+        entries[key]?.contains { $0.id == id } == true
+            || schema?.item(key).flatMap { schema?.settings(for: $0) }?.singletonID == id
+    }
+
     private func restorePlace(_ site: URL, schema: SiteSchema) {
         let saved = UserDefaults.standard.data(forKey: Self.placeKey(site)).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
-        selectedEntry = (saved?.entries ?? [:]).filter { key, id in entries[key]?.contains { $0.id == id } == true }
-        if let item = saved?.item, item == DraftInbox.sidebarKey || schema.item(item) != nil {
+        selectedEntry = (saved?.entries ?? [:]).filter { key, id in isInList(key, id, schema) }
+        if let item = saved?.item.flatMap(schema.item), let owner = schema.owner(ofSettings: item) {
+            // Saved when these settings had their own row.
+            selectedItem = owner.key
+            selectedEntry[owner.key] = item.singletonID
+        } else if let item = saved?.item, item == DraftInbox.sidebarKey || schema.item(item) != nil {
             selectedItem = item
         } else {
             selectedItem = schema.groups.first?.items.first?.key
@@ -640,10 +654,13 @@ final class SiteStore {
     func refreshChanges() {
         guard let siteURL else { return }
         Task {
-            let (found, current) = await Task.detached { ((try? Git.status(siteURL)) ?? [], Git.branch(siteURL)) }.value
+            let (found, current, all) = await Task.detached {
+                ((try? Git.status(siteURL)) ?? [], Git.branch(siteURL), Git.branches(siteURL))
+            }.value
             if self.siteURL == siteURL {
                 changes = found
                 branch = current
+                branches = all
             }
         }
     }
@@ -722,7 +739,7 @@ final class SiteStore {
         }
         for entry in singletons.values { revisions[entry.id, default: 0] += 1 }
         await open(siteURL)
-        selectedEntry = place.filter { key, id in entries[key]?.contains { $0.id == id } == true }
+        selectedEntry = place.filter { key, id in isInList(key, id, schema) }
     }
 
     /// What renaming an entry would mean: whether it's live (committed and
@@ -814,7 +831,7 @@ final class SiteStore {
         return schema.items.contains { item in
             switch item.kind {
             case .singleton:
-                return path == item.path + "." + item.fileExtension
+                return path == item.singletonID
             case .collection:
                 let folder = item.path.replacingOccurrences(of: "/**", with: "").replacingOccurrences(of: "/*", with: "")
                 return path.hasPrefix(folder + "/")
@@ -827,7 +844,7 @@ final class SiteStore {
     func title(forPath path: String) -> String? {
         guard let schema else { return nil }
         for item in schema.items {
-            if item.kind == .singleton, path == item.path + "." + item.fileExtension { return item.label }
+            if item.kind == .singleton, path == item.singletonID { return item.label }
             if let entry = entries[item.key]?.first(where: { $0.id == path }) { return Self.title(of: entry, item: item) }
         }
         return nil
@@ -837,7 +854,7 @@ final class SiteStore {
     /// settings page has none, so it opens the home page.
     var previewPath: String? {
         guard let key = selectedItem, let item = schema?.item(key) else { return nil }
-        if item.kind == .singleton { return "/" }
+        if item.kind == .singleton || schema?.settings(for: item).map({ $0.singletonID == selectedEntry[key] }) == true { return "/" }
         guard let template = item.previewUrl, let id = selectedEntry[key],
               let entry = entries[key]?.first(where: { $0.id == id }) else { return nil }
         return template.replacingOccurrences(of: "{slug}", with: entry.slug)

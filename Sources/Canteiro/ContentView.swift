@@ -17,6 +17,10 @@ struct ContentView: View {
         } detail: {
             detail
                 .safeAreaInset(edge: .bottom, spacing: 0) { UploadBar() }
+                // The toolbar takes buttons in the order of the views that add
+                // them, so Publish, which goes last, is on a view after the
+                // list and the entry.
+                .overlay { Color.clear.allowsHitTesting(false).accessibilityHidden(true).toolbar { publishItems } }
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         // Same text either way; Read hides the marks.
@@ -29,19 +33,6 @@ struct ContentView: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         OpenInBrowserButton()
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        BranchMenu()
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            showPublish = true
-                        } label: {
-                            Label("Publish", systemImage: "arrow.up.circle")
-                        }
-                        .badge(store.contentChanges.count)
-                        .help("Commit and push your changes")
-                        .disabled(store.changes.isEmpty)
                     }
                 }
         }
@@ -59,6 +50,24 @@ struct ContentView: View {
             // outside the app.
             Task { await store.reloadIfChangedOutside() }
             inbox.refresh()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var publishItems: some ToolbarContent {
+        if store.isOnSideBranch {
+            ToolbarItem(placement: .primaryAction) { BranchMenu() }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                showPublish = true
+            } label: {
+                Text("Publish")
+            }
+            .buttonStyle(.borderedProminent)
+            .badge(store.contentChanges.count)
+            .help(store.changes.isEmpty ? "Nothing to publish" : "Commit and push your changes")
+            .disabled(store.changes.isEmpty)
         }
     }
 
@@ -91,7 +100,7 @@ struct ContentView: View {
             } else if let key = store.selectedItem, let item = store.schema?.item(key) {
                 switch item.kind {
                 case .collection: CollectionView(item: item).id(item.key)
-                case .singleton: SingletonView(item: item).id(item.key)
+                case .singleton: SingletonView(item: item).id(item.key).navigationSubtitle(item.label)
                 }
             } else {
                 ContentUnavailableView("Nothing Selected", systemImage: "sidebar.left")
@@ -111,7 +120,7 @@ struct SidebarView: View {
                 if name == DraftInbox.sidebarKey {
                     if let folder = inbox.folder {
                         Section {
-                            Label(folder.lastPathComponent, systemImage: "tray")
+                            Text(folder.lastPathComponent)
                                 .badge(inbox.drafts.count)
                                 .tag(DraftInbox.sidebarKey)
                         } header: {
@@ -121,8 +130,8 @@ struct SidebarView: View {
                 } else if let group = store.schema?.groups.first(where: { $0.name == name }) {
                     Section {
                         ForEach(group.items) { item in
-                            Label(item.label, systemImage: Self.icon(for: item))
-                                .badge(store.count(item) ?? 0)
+                            Text(store.schema?.name(of: item) ?? item.label)
+                                .badge(store.count(item).map { Text($0, format: .number) })
                                 .tag(item.key)
                         }
                     } header: {
@@ -163,7 +172,7 @@ struct SidebarView: View {
         SiteStore.arranged(defaultSections(store, inbox), by: store.sectionOrder)
     }
 
-    /// An icon from what the item holds, so a new collection gets a fair
+    /// An icon for an empty list, from what the item holds, so a new collection gets a fair
     /// one without the app knowing its name.
     static func icon(for item: SchemaItem) -> String {
         let types = Set(item.fields.map(\.type))

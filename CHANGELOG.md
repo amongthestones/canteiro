@@ -4,6 +4,11 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
+- An entry with a title and a body now reads as a page: a large title with its address under it, then one line with the draft status, date and tags, then the text. The other fields are in an inspector on the right (⌥⌘I), which each collection keeps open or closed. Its button shows how many fields need attention, such as an empty required one.
+- In the inspector, help text and character counts show only for the field you're in, or when the text is too long. An episode's audio shows as its file name and length, with Edit URL and Copy URL.
+- A shorter toolbar that fits the smallest window: Publish is a labeled button at the end, gray when there's nothing to publish; Sort and Filter are one menu; Search (⌥⌘F) opens a field over the list.
+- A shorter sidebar without icons. A collection's settings, such as a podcast's, open from the top of its list instead of having their own row.
+- On a busy Mac, git's answer could be missed, so Publish could look like there was nothing to publish. Fixed.
 - A new icon: a dry stone wall laid in rows like lines of text, on lichen yellow, with the next stone in white.
 - New Entry (⌘N) no longer asks for a title first. It makes an untitled draft with the cursor in its title, and the slug follows the title until the entry is first published. A new entry left blank goes to the Trash when you move on.
 - Several MP3s dropped or picked at once become episodes one after another, each with its own number and guid. Before, they could all get the same number.
@@ -13,7 +18,7 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 - Preview works again on sites using Astro 7. Canteiro runs Astro from its new location and finds a dev server already running for the site on any port, since Astro 7 allows only one per site.
 - Sites on Astro 5 or later (Vite 8, Zod 4, `src/content.config.ts`) keep the extra rules from the Astro schema, such as a list capped at one item.
 - Coming back to Canteiro after `keystatic.config.ts`, `canteiro.json` or the branch changed elsewhere reloads the site, so a form can't save a file in its old format.
-- A branch menu in the toolbar shows the branch Publish commits to and switches the site to another one, including branches only on GitHub. It won't switch while committed files have unpublished edits. Make a Staging Branch starts a `staging` branch from `main` and pushes it, for trying things on a preview before they go live.
+- File › Branch shows the branch Publish commits to and switches the site to another one, including branches only on GitHub. Away from `main`, the branch also shows in the toolbar beside Publish. It won't switch while committed files have unpublished edits. Make a Staging Branch starts a `staging` branch from `main` and pushes it, for trying things on a preview before they go live.
 - A field you fill in no longer jumps from More fields to the top of the form while you type. The form keeps the layout it opened with.
 - Rich is now called Read, the view for reading what you've written as it will look. ⌘R still switches to it.
 - Read no longer adds extra space between paragraphs. Its lines are as tall as Markdown's, so switching views (⌘R) doesn't move the text.
@@ -31,7 +36,7 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 - A demo site in `demo/` to try Canteiro on, with posts, asides, a podcast, pages and an inbox.
 - File › Open Recent lists the sites you've opened, with ⌘1 to ⌘9 on the first ones. Switching back to a site lands on the section and entries you left it at. The inbox folder chosen with Choose Folder… now belongs to one site, and the preview server Canteiro started stops when you switch.
 - An upload never replaces a file already on R2. If the name is taken, the new file goes up beside it as `-v2`, `-v3` and so on, so a feed can't end up listing a size that podcast apps don't get.
-- A Sort menu beside Filter: Last Edited, Date Added or Title, as well as each list's usual order. Each list remembers its choice, and the rows show the date it sorts by.
+- Sort the list by Last Edited, Date Added or Title, as well as by each list's usual order. Each list remembers its choice, and the rows show the date it sorts by.
 - Image and file fields can be edited: choose, replace or remove a file, or drop one on the field. Images show a preview. The file is saved into the repo where Keystatic puts it, so either one can edit the entry.
 - Moving an entry to the Trash takes its images and files with it, as Keystatic does.
 - Settings has a General tab that checks the open site, its `keystatic.config.ts` and `canteiro.json`, where Publish pushes, the inbox folder, and the tools Canteiro runs (Node, git, cwebp, the site's packages), with a fix for anything missing.
