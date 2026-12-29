@@ -11,6 +11,10 @@
 #   xcrun notarytool store-credentials canteiro-notary --apple-id <email> --team-id <team>
 set -euo pipefail
 
+# Xcode's macOS SDK. Left to itself, xcrun can pick the Command Line Tools'
+# SDK, which may be newer than Xcode can read.
+export SDKROOT="${SDKROOT:-macosx}"
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Canteiro"
 BUNDLE_ID="com.amongthestones.canteiro"
