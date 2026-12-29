@@ -4,7 +4,7 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
-- A new icon: a dry stone wall laid in rows like lines of text, with the next stone in yellow.
+- A new icon: a stone wall, with the tau now a mason's mark cut into one yellow stone.
 - New Entry (⌘N) no longer asks for a title first. It makes an untitled draft with the cursor in its title, and the slug follows the title until the entry is first published. A new entry left blank goes to the Trash when you move on.
 - Several MP3s dropped or picked at once become episodes one after another, each with its own number and guid. Before, they could all get the same number.
 - When Pull and Push hits a line changed both on GitHub and here, the pull is undone and the site's repo is back as it was, instead of stuck halfway.
