@@ -95,18 +95,20 @@ struct BodyTextView: NSViewRepresentable {
             guard let view, let storage = view.textStorage else { return }
             let images = parent.mode == .read ? InlineImages.shared.sizes(MarkdownStyler.imageURLs(in: storage.string)) : [:]
             MarkdownStyler.style(storage, mode: parent.mode, syntax: parent.syntax, look: parent.look, images: images)
+            view.fitPhotos()
             view.typingAttributes = MarkdownStyler.baseAttributes(parent.mode, parent.look)
             measured = nil
-            // Grids and photos move with their text, and TextKit only
-            // redraws the text.
-            if parent.mode == .read, storage.string.contains("|") || !images.isEmpty { view.needsDisplay = true }
+            // Grids, photos, bars and bullets move with their text, and TextKit
+            // only redraws the text.
+            view.needsDisplay = true
         }
 
         func height(of storage: NSTextStorage, width: CGFloat) -> CGFloat {
             if let measured, measured.width == width, measured.mode == parent.mode, measured.text == storage.string {
                 return measured.height
             }
-            let copy = NSAttributedString(attributedString: storage)
+            let copy = NSMutableAttributedString(attributedString: storage)
+            MarkdownStyler.fitPhotos(in: copy, width: width)
             let box = copy.boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude),
                                         options: [.usesLineFragmentOrigin, .usesFontLeading])
             // One spare line, so a trailing newline has room and the caret
@@ -167,17 +169,78 @@ struct BodyTextView: NSViewRepresentable {
 }
 
 /// An NSTextView that hands dropped photos to the app instead of inserting
-/// their file paths, and draws the grid of Read tables.
+/// their file paths, and draws Read's photos, table grids, quote bars and bullets.
 final class BodyNSTextView: NSTextView {
     var onImageFiles: (([URL], Int) -> Bool)?
     /// The site's markdown extras, so Highlight and Footnote only write
     /// marks the site renders.
     var syntax: Set<SiteConfig.Syntax> = []
 
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = newSize.width != frame.width
+        super.setFrameSize(newSize)
+        if widthChanged { fitPhotos() }
+    }
+
+    /// Room for the photos at the view's own width.
+    func fitPhotos() {
+        guard let textStorage else { return }
+        MarkdownStyler.fitPhotos(in: textStorage, width: frame.width)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawTableGrids(in: dirtyRect)
         drawImages(in: dirtyRect)
+        drawQuoteBars(in: dirtyRect)
+        drawBullets(in: dirtyRect)
+    }
+
+    private func drawBullets(in dirtyRect: NSRect) {
+        guard let storage = textStorage, let layout = textLayoutManager, let content = layout.textContentManager else { return }
+        let origin = textContainerOrigin
+        storage.enumerateAttribute(.listBullet, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let bullet = value as? ListBullet,
+                  let start = content.location(content.documentRange.location, offsetBy: range.location),
+                  let fragment = layout.textLayoutFragment(for: start),
+                  let line = fragment.textLineFragments.first else { return }
+            let baseline = fragment.layoutFragmentFrame.minY + line.typographicBounds.minY + line.glyphOrigin.y
+            let rect = bullet.rect(baseline: baseline).offsetBy(dx: origin.x, dy: origin.y)
+            guard rect.intersects(dirtyRect) else { return }
+            bullet.color.setFill()
+            NSBezierPath(ovalIn: rect).fill()
+        }
+    }
+
+    private func drawQuoteBars(in dirtyRect: NSRect) {
+        guard let storage = textStorage, let layout = textLayoutManager, let content = layout.textContentManager else { return }
+        let origin = textContainerOrigin
+        storage.enumerateAttribute(.quoteBars, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let quote = value as? QuoteBars,
+                  let start = content.location(content.documentRange.location, offsetBy: range.location),
+                  let end = content.location(start, offsetBy: range.length) else { return }
+            var top = CGFloat.infinity, bottom = -CGFloat.infinity
+            layout.enumerateTextLayoutFragments(from: start) { fragment in
+                guard fragment.rangeInElement.location.compare(end) == .orderedAscending else { return false }
+                // Not the empty line after a last newline, which isn't quoted.
+                for line in fragment.textLineFragments where line.characterRange.length > 0 {
+                    top = min(top, fragment.layoutFragmentFrame.minY + line.typographicBounds.minY)
+                    bottom = max(bottom, fragment.layoutFragmentFrame.minY + line.typographicBounds.maxY)
+                }
+                return true
+            }
+            guard top < bottom else { return }
+            // A quote at another level right below: close the line spacing.
+            if NSMaxRange(range) < storage.length, storage.attribute(.quoteBars, at: NSMaxRange(range), effectiveRange: nil) != nil,
+               let style = storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle {
+                bottom += style.lineSpacing
+            }
+            NSColor.secondaryLabelColor.setFill()
+            for left in quote.lefts {
+                let bar = NSRect(x: origin.x + left, y: origin.y + top, width: QuoteBars.width, height: bottom - top)
+                if bar.intersects(dirtyRect) { bar.fill() }
+            }
+        }
     }
 
     /// Each loaded photo in the room MarkdownStyler left above its line,
@@ -191,8 +254,7 @@ final class BodyNSTextView: NSTextView {
                   let start = content.location(content.documentRange.location, offsetBy: range.location),
                   let fragment = layout.textLayoutFragment(for: start),
                   let line = fragment.textLineFragments.first else { return }
-            let scale = min(1, container.size.width / photo.size.width)
-            let size = NSSize(width: photo.size.width * scale, height: photo.size.height * scale)
+            let size = photo.fitted(to: container.size.width)
             // Just above the hidden line.
             let bottom = fragment.layoutFragmentFrame.minY + line.typographicBounds.maxY - MarkdownStyler.imageLine
             let rect = NSRect(x: origin.x, y: origin.y + bottom - size.height, width: size.width, height: size.height)

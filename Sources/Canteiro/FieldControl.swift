@@ -255,32 +255,39 @@ struct MultiSelectTokens: View {
     var body: some View {
         let options = spec.options ?? []
         let labels = Dictionary(options.map { ($0.value, $0.label) }, uniquingKeysWith: { a, _ in a })
-        Group {
-            ForEach(picked, id: \.self) { key in
-                Token(text: labels[key] ?? key) {
-                    value = .array(picked.filter { $0 != key }.map(FieldValue.string))
-                }
-            }
-            let rest = options.filter { !picked.contains($0.value) }
-            if !rest.isEmpty {
-                Menu {
-                    ForEach(rest, id: \.value) { option in
-                        Button(option.label) { value = .array((picked + [option.value]).map(FieldValue.string)) }
-                    }
-                } label: {
-                    if named, picked.isEmpty {
-                        Label("Add \(spec.title)", systemImage: "plus")
-                    } else {
-                        Image(systemName: "plus")
-                    }
-                }
-                .menuStyle(.button)
-                .buttonStyle(.borderless)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Add \(spec.title.lowercased())")
+        let rest = options.filter { !picked.contains($0.value) }
+        let token = { (key: String) in
+            Token(text: labels[key] ?? key) {
+                value = .array(picked.filter { $0 != key }.map(FieldValue.string))
             }
         }
+        Group {
+            ForEach(picked.dropLast(), id: \.self) { token($0) }
+            // The + stays with the last one, so it never wraps alone.
+            HStack(spacing: 4) {
+                if let last = picked.last { token(last) }
+                if !rest.isEmpty { addMenu(rest) }
+            }
+        }
+    }
+
+    private func addMenu(_ rest: [FieldSpec.Option]) -> some View {
+        Menu {
+            ForEach(rest, id: \.value) { option in
+                Button(option.label) { value = .array((picked + [option.value]).map(FieldValue.string)) }
+            }
+        } label: {
+            if named, picked.isEmpty {
+                Label("Add \(spec.title)", systemImage: "plus")
+            } else {
+                Image(systemName: "plus")
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Add \(spec.title.lowercased())")
     }
 }
 

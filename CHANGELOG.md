@@ -4,6 +4,11 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
+- A line across an entry's page marks where its title, date and tags end and the text begins.
+- Read shows block quotes in italics, indented with a bar on the left, instead of with their > marks. Lists have real bullets, nested items are indented, and wrapped lines sit under the item's text.
+- In Read, a photo in a narrow window no longer has a blank gap above it.
+- The + that adds a tag stays beside the last tag instead of dropping to a line of its own.
+
 ## 0.2.0 (2026-12-30)
 
 - Canteiro can update itself. Canteiro › Check for Updates… shows what's new and installs it. To have it look once a day, turn on Check for updates automatically in Settings › General; it's off until you do. Version 0.1.0 can't do this, so get this version by hand.

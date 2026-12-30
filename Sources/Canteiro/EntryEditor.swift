@@ -91,9 +91,10 @@ struct EntryEditor: View {
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 EntryHeader(item: item, data: $data,
                             titleColor: bodyMode == .read ? Color(nsColor: store.readLook.headings) : .primary)
+                Divider()
                 bodyText
             }
             // One width for both views, so ⌘R doesn't move the text.

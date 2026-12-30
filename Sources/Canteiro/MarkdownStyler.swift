@@ -42,6 +42,13 @@ enum MarkdownStyler {
             }
         }
 
+        // Quotes and lists first, so links and code inside keep their look.
+        if read {
+            styleBlocks(in: storage, base: base, mark: mark, trait: trait)
+        } else {
+            each(#"^(?:>[ \t]?)+"#) { mark($0.range) }
+            each(#"^[ \t]*([-*+]|\d+\.)[ \t]"#) { mark($0.range(at: 1)) }
+        }
         // Headings: # to ######.
         each(#"^(#{1,6})([ \t]+)(.+)$"#) { m in
             let level = m.range(at: 1).length
@@ -134,14 +141,7 @@ enum MarkdownStyler {
                 mark(NSRange(location: NSMaxRange(m.range) - 3, length: 3))
             }
         }
-        // > quotes, list markers, rules and {{TOC}}: faded in both views.
-        each(#"^(>[ \t]?)(.*)$"#) { m in
-            storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: m.range(at: 1))
-            if read { storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range(at: 2)) }
-        }
-        each(#"^[ \t]*([-*+]|\d+\.)[ \t]"#) { m in
-            storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: m.range(at: 1))
-        }
+        // Rules and {{TOC}}: faded in both views.
         each(#"^(\*\*\*|---|___)[ \t]*$"#) { m in
             storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: m.range)
         }
@@ -156,6 +156,89 @@ enum MarkdownStyler {
         }
         storage.endEditing()
     }
+
+    private static let blockLine = try! NSRegularExpression(
+        pattern: #"^((?:>[ \t]?)*)([ \t]*)(?:([-*+]|\d{1,9}[.)])([ \t]+|$)(\[[ xX]\][ \t])?)?(.*)$"#)
+    private static let ruleLine = try! NSRegularExpression(pattern: #"^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$"#)
+
+    /// Read's quotes and lists. Quotes are gray italics, indented, with bars
+    /// that BodyNSTextView draws. List text lines up past its number, or
+    /// past a bullet that BodyNSTextView draws in place of the hidden mark.
+    private static func styleBlocks(in storage: NSTextStorage, base: NSFont, mark: (NSRange) -> Void,
+                                    trait: (NSRange, NSFontTraitMask) -> Void) {
+        let text = storage.string as NSString
+        let em = base.pointSize
+        // Without a set line height, a line of only hidden marks collapses.
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: base)
+        // The columns of the list markers this line is inside, outermost first.
+        var markers: [Int] = []
+        var quoteDepth = 0
+        var fenced = false
+        var at = 0
+        while at < text.length {
+            let line = text.lineRange(for: NSRange(location: at, length: 0))
+            at = NSMaxRange(line)
+            var end = at
+            while end > line.location, [10, 13].contains(text.character(at: end - 1)) { end -= 1 }
+            let content = NSRange(location: line.location, length: end - line.location)
+            if text.substring(with: content).trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+                fenced.toggle()
+                continue
+            }
+            guard !fenced, let m = blockLine.firstMatch(in: storage.string, range: content) else { continue }
+
+            let depth = text.substring(with: m.range(at: 1)).count { $0 == ">" }
+            if depth != quoteDepth { markers = [] }
+            quoteDepth = depth
+            let column = text.substring(with: m.range(at: 2)).reduce(0) { $1 == "\t" ? ($0 / 4 + 1) * 4 : $0 + 1 }
+            let afterQuote = NSRange(location: m.range(at: 2).location, length: end - m.range(at: 2).location)
+            let isItem = m.range(at: 3).location != NSNotFound
+                && ruleLine.firstMatch(in: storage.string, range: afterQuote) == nil
+            let isBlank = !isItem && m.range(at: 6).length == 0
+            if isItem {
+                while let last = markers.last, last > column { markers.removeLast() }
+                if markers.last.map({ column >= $0 + 2 }) ?? true { markers.append(column) }
+            } else if !isBlank, column == 0 {
+                markers = []
+            }
+            let inList = !markers.isEmpty && !isBlank
+            guard depth > 0 || inList else { continue }
+
+            let style = (storage.attribute(.paragraphStyle, at: line.location, effectiveRange: nil) as! NSParagraphStyle).mutableCopy() as! NSMutableParagraphStyle
+            if style.minimumLineHeight == 0 { style.minimumLineHeight = lineHeight }
+            var indent: CGFloat = 0
+            if depth > 0 {
+                let quote = QuoteBars(depth: depth, em: em)
+                indent = quote.indent
+                storage.addAttribute(.quoteBars, value: quote, range: line)
+                storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: afterQuote)
+                trait(afterQuote, .italicFontMask)
+                mark(m.range(at: 1))
+            }
+            if inList { indent += CGFloat(markers.count) * em * listStep }
+            style.headIndent = indent
+            style.firstLineHeadIndent = indent
+            if inList { mark(m.range(at: 2)) }
+            if isItem {
+                let marker = NSRange(location: m.range(at: 3).location, length: m.range(at: 3).length + m.range(at: 4).length)
+                if m.range(at: 3).length > 1 {
+                    let width = storage.attributedSubstring(from: marker).size().width
+                    style.firstLineHeadIndent = max(0, indent - width)
+                } else {
+                    let color = storage.attribute(.foregroundColor, at: marker.location, effectiveRange: nil) as? NSColor ?? .labelColor
+                    mark(marker)
+                    // A task's [ ] stands in for its bullet.
+                    if m.range(at: 5).location == NSNotFound {
+                        storage.addAttribute(.listBullet, value: ListBullet(indent: indent, em: em, xHeight: base.xHeight, color: color), range: m.range(at: 3))
+                    }
+                }
+            }
+            storage.addAttribute(.paragraphStyle, value: style, range: line)
+        }
+    }
+
+    /// How far each level of a list is indented, in ems.
+    private static let listStep: CGFloat = 1.75
 
     /// A pipe table: its rows' cells (the text inside, trimmed) and the
     /// |---| line under the header.
@@ -327,6 +410,27 @@ enum MarkdownStyler {
     /// The height of a photo's hidden `![](…)` line, under the photo.
     static let imageLine: CGFloat = 1
 
+    /// Makes the room above each photo as tall as the photo is in a column
+    /// this wide. The styler leaves room for the site's full width.
+    static func fitPhotos(in text: NSMutableAttributedString, width: CGFloat) {
+        guard width > 0 else { return }
+        text.enumerateAttribute(.inlineImage, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let photo = value as? InlineImage,
+                  let old = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle else { return }
+            let room = photo.fitted(to: width).height
+            let first = range.location == 0
+            guard (first ? old.minimumLineHeight - imageLine : old.paragraphSpacingBefore) != room else { return }
+            let style = old.mutableCopy() as! NSMutableParagraphStyle
+            if first {
+                style.minimumLineHeight = imageLine + room
+                style.maximumLineHeight = imageLine + room
+            } else {
+                style.paragraphSpacingBefore = room
+            }
+            text.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+    }
+
     private static let imagePattern = #"!\[[^\]\n]*\]\(([^)\s]+)[^)\n]*\)"#
 
     /// The addresses of the body's images, for loading.
@@ -355,6 +459,44 @@ enum MarkdownStyler {
         let color = mode == .read ? look.text : NSColor.labelColor
         return [.font: baseFont(mode, look), .foregroundColor: color, .paragraphStyle: paragraph]
     }
+}
+
+/// The bars left of a quote, one for each level it's nested. Lines at the
+/// same level are equal, so they join into one bar.
+struct QuoteBars: Hashable {
+    static let width: CGFloat = 2
+    let depth: Int
+    let em: CGFloat
+
+    private var step: CGFloat { em * 1.75 + Self.width }
+    var indent: CGFloat { CGFloat(depth) * step }
+    var lefts: [CGFloat] { (0..<depth).map { CGFloat($0) * step + em } }
+}
+
+/// A bullet to draw left of its item's text, which starts at `indent`.
+final class ListBullet: NSObject {
+    let indent: CGFloat
+    let em: CGFloat
+    let xHeight: CGFloat
+    let color: NSColor
+
+    init(indent: CGFloat, em: CGFloat, xHeight: CGFloat, color: NSColor) {
+        self.indent = indent
+        self.em = em
+        self.xHeight = xHeight
+        self.color = color
+    }
+
+    /// Its place, given the text's baseline.
+    func rect(baseline: CGFloat) -> NSRect {
+        let size = em * 0.32
+        return NSRect(x: indent - em * 0.55 - size, y: baseline - xHeight / 2 - size / 2, width: size, height: size)
+    }
+}
+
+extension NSAttributedString.Key {
+    static let quoteBars = NSAttributedString.Key("canteiroQuoteBars")
+    static let listBullet = NSAttributedString.Key("canteiroListBullet")
 }
 
 /// A table row's grid, in text container points: the column lines between

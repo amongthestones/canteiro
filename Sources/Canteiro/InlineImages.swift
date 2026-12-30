@@ -57,6 +57,12 @@ final class InlineImage: NSObject {
         self.url = url
         self.size = size
     }
+
+    /// Its size in a column this wide.
+    func fitted(to width: CGFloat) -> NSSize {
+        let scale = min(1, width / size.width)
+        return NSSize(width: size.width * scale, height: (size.height * scale).rounded())
+    }
 }
 
 extension NSAttributedString.Key {

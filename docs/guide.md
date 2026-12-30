@@ -62,7 +62,7 @@ These files are saved into the repo as they are and show up in Publish with the 
 The body editor grows with its text, so the title and the body scroll together as one page. Smart quotes and dash substitution are off: markdown is saved as typed.
 
 - **Markdown view:** a monospaced font, with the marks (`#`, `**`, `[`, `](…)`, table pipes) faded but visible.
-- **Read view (⌘R):** a reading font with the marks hidden. Headings are sized, bold and italics shown, links underlined, quotes and list markers set back, and tables laid out in columns with `:---:` alignment. A photo on a line of its own shows in place of its `![](…)` line once it has loaded from its address. Switch to Markdown to edit the line.
+- **Read view (⌘R):** a reading font with the marks hidden. Headings are sized, bold and italics shown, links underlined, quotes indented with a bar beside them, lists with bullets or numbers and lined-up text, and tables laid out in columns with `:---:` alignment. A photo on a line of its own shows in place of its `![](…)` line once it has loaded from its address. Switch to Markdown to edit the line.
 
 Read is not a separate editor that converts to and from markdown. It's the same text drawn differently, so the file on disk is what you typed in either view.
 
