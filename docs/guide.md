@@ -162,7 +162,7 @@ After the push, the bar at the bottom of the window follows the build: building,
 
 Settings (⌘,) holds what belongs to your Mac, not your site:
 
-- **General** checks the open site, its `keystatic.config.ts` and `canteiro.json`, where Publish pushes, the inbox folder, and the tools Canteiro runs (Node, git, `cwebp`, the site's packages), with a fix for anything missing. Canteiro looks for Node in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.volta/bin`, then asks your login shell.
+- **General** checks the open site, its `keystatic.config.ts` and `canteiro.json`, where Publish pushes, the inbox folder, and the tools Canteiro runs (Node, git, `cwebp`, the site's packages), with a fix for anything missing. Check for updates automatically is here too, off until you turn it on. Canteiro looks for Node in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.volta/bin`, then asks your login shell.
 - **Uploads** holds your Cloudflare account ID and R2 API token (an access key ID and secret with Object Read & Write on the bucket). The token is stored in your login keychain, never in a file. Save and Check tries the bucket from the open site's `canteiro.json` with these keys.
 
 The bucket and public address belong to the site and come from its `canteiro.json`. Settings shows them, read-only.

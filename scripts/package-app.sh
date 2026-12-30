@@ -5,7 +5,9 @@
 # the Keychain doesn't ask again for the R2 keys; ad-hoc otherwise.
 #
 # --release signs it with a Developer ID, has Apple notarize it, and leaves
-# dist/Canteiro-<version>.zip, ready for GitHub Releases. It needs a
+# dist/Canteiro-<version>.zip and dist/appcast.xml, both to attach to the
+# GitHub release: installed copies read the appcast to find the new version.
+# The appcast is signed with the Sparkle key in the keychain. It needs a
 # "Developer ID Application" certificate in the keychain and notarytool
 # credentials saved once with:
 #   xcrun notarytool store-credentials canteiro-notary --apple-id <email> --team-id <team>
@@ -32,6 +34,14 @@ RELEASE=0
 # and the notarytool credentials' name.
 SIGN_ID="${CANTEIRO_SIGN_ID:-}"
 NOTARY_PROFILE="${CANTEIRO_NOTARY_PROFILE:-canteiro-notary}"
+
+# Updates. GitHub sends this address to the newest release's appcast. The
+# public key matches the private one in the release Mac's keychain, under
+# the account "canteiro".
+RELEASES_URL="https://github.com/amongthestones/canteiro/releases"
+FEED_URL="$RELEASES_URL/latest/download/appcast.xml"
+SPARKLE_KEY="sg72LF03suqFDaXvTlAIOvzV3XiOPji3qH2v3KRfSL8="
+SPARKLE_BIN="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 
 # Prefer an annotated release tag (vX.Y.Z); fall back for untagged checkouts.
 VERSION="$(git -C "$ROOT" describe --tags --match 'v*' --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
@@ -81,6 +91,22 @@ MIN_VERSION="$(sed -n 's/.*\.macOS(\.v\([0-9]*\)).*/\1/p' "$ROOT/Package.swift")
 xcrun vtool -set-build-version macos "$MIN_VERSION" "$SDK_VERSION" -replace \
   -output "$MACOS/$BINARY_NAME" "$MACOS/$BINARY_NAME"
 chmod +x "$MACOS/$BINARY_NAME"
+
+# Sparkle, without the helpers that only sandboxed apps use.
+SPARKLE="$CONTENTS/Frameworks/Sparkle.framework"
+mkdir -p "$CONTENTS/Frameworks"
+ditto "$(dirname "$BINARY")/Sparkle.framework" "$SPARKLE"
+rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS/$BINARY_NAME"
+
+# Signs the app from the inside out, as Sparkle asks: its helpers, the
+# framework, then the app. Takes codesign's options.
+sign_app() {
+  local part
+  for part in "$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE" "$APP"; do
+    codesign --force "$@" "$part"
+  done
+}
 
 # The schema reader runs with the site's Node; the app finds it in Resources.
 cp "$ROOT/scripts/schema-dump.mjs" "$RESOURCES/schema-dump.mjs"
@@ -140,6 +166,14 @@ EOF
 	<string>public.app-category.productivity</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>${FEED_URL}</string>
+	<key>SUPublicEDKey</key>
+	<string>${SPARKLE_KEY}</string>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>
 EOF
@@ -153,11 +187,11 @@ if [[ "$RELEASE" -eq 0 ]]; then
   if [[ -n "$SIGN_ID" && "$SIGN_ID" != "-" ]]; then
     # The same signature as a release, without the timestamp server, so it
     # works offline. Not notarized, which only matters on other Macs.
-    codesign --force --options runtime --timestamp=none --sign "$SIGN_ID" "$APP"
+    sign_app --options runtime --timestamp=none --sign "$SIGN_ID"
     echo "Made: $APP (version $VERSION, build $BUILD_NUMBER), signed with $SIGN_ID"
   else
     # Ad-hoc, so macOS will launch it from Finder on this Mac.
-    codesign --force --sign - --timestamp=none "$APP"
+    sign_app --sign - --timestamp=none
     echo "Made: $APP (version $VERSION, build $BUILD_NUMBER), signed ad-hoc"
   fi
 else
@@ -167,8 +201,8 @@ else
   fi
   # The hardened runtime, which notarizing requires. Canteiro runs node, git
   # and cwebp as their own programs, which it allows without entitlements.
-  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
-  codesign --verify --strict --verbose=1 "$APP"
+  sign_app --options runtime --timestamp --sign "$SIGN_ID"
+  codesign --verify --deep --strict --verbose=1 "$APP"
   echo "Signed: $APP with $SIGN_ID"
 
   ZIP="$DIST/$APP_NAME-$VERSION.zip"
@@ -182,7 +216,22 @@ else
   rm -f "$ZIP"
   ditto -c -k --keepParent "$APP" "$ZIP"
   spctl --assess --type execute --verbose=2 "$APP"
-  echo "Ready: $ZIP (version $VERSION, build $BUILD_NUMBER)"
+
+  # The appcast, from a folder with only this version in it. Its notes are
+  # the version's section of the changelog.
+  feed="$(mktemp -d "${TMPDIR:-/tmp}/canteiro-appcast.XXXXXX")"
+  cp "$ZIP" "$feed/"
+  awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on' "$ROOT/CHANGELOG.md" > "$feed/$APP_NAME-$VERSION.md"
+  if ! grep -q '[^[:space:]]' "$feed/$APP_NAME-$VERSION.md"; then
+    echo "error: CHANGELOG.md has no section for $VERSION" >&2
+    exit 1
+  fi
+  "$SPARKLE_BIN/generate_appcast" --account canteiro --embed-release-notes \
+    --download-url-prefix "$RELEASES_URL/download/v$VERSION/" \
+    --link "https://github.com/amongthestones/canteiro" \
+    -o "$DIST/appcast.xml" "$feed"
+  rm -rf "$feed"
+  echo "Ready: $ZIP and $DIST/appcast.xml (version $VERSION, build $BUILD_NUMBER)"
   exit 0
 fi
 

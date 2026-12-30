@@ -10,12 +10,13 @@ let package = Package(
         .executable(name: "Canteiro", targets: ["Canteiro"])
     ],
     dependencies: [
-        .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.0")
+        .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")
     ],
     targets: [
         .executableTarget(
             name: "Canteiro",
-            dependencies: ["Yams"],
+            dependencies: ["Yams", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/Canteiro"
         ),
         .testTarget(

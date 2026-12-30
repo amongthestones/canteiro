@@ -7,6 +7,7 @@ struct CanteiroApp: App {
     @State private var store = SiteStore()
     @State private var preview = PreviewServer()
     @State private var inbox = DraftInbox()
+    @State private var updates = Updates()
 
     var body: some Scene {
         Window("Canteiro", id: "main") {
@@ -34,8 +35,10 @@ struct CanteiroApp: App {
             SettingsView()
                 .environment(store)
                 .environment(inbox)
+                .environment(updates)
         }
         .commands {
+            UpdatesCommand(updates: updates)
             SaveCommand()
             BodyModeCommand(store: store, server: preview)
             CommandGroup(after: .sidebar) {

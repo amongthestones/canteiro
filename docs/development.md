@@ -8,7 +8,7 @@ swift run    # runs it from the sources without installing
 
 To make the app: `./scripts/package-app.sh` installs it in /Applications, and `--no-install` leaves it in `dist/`. A copy made this way is signed with your Developer ID if your keychain has one, so macOS treats each new build as the same app, and ad-hoc otherwise. Either way it isn't notarized, so Gatekeeper will stop it on another Mac.
 
-`./scripts/package-app.sh --release` makes a signed, notarized `dist/Canteiro-<version>.zip`, with the version from the latest `v*` tag. It needs a Developer ID Application certificate and notarytool credentials saved once (the script's header shows the command).
+`./scripts/package-app.sh --release` makes a signed, notarized `dist/Canteiro-<version>.zip` and its `dist/appcast.xml`, with the version from the latest `v*` tag and the notes from that version's section of the changelog. It needs a Developer ID Application certificate, notarytool credentials saved once (the script's header shows the command) and the Sparkle signing key in the keychain.
 
 ## Tests
 
@@ -26,7 +26,8 @@ CANTEIRO_TEST_SITE=~/Sites/my-site swift test
 - **The editor.** One TextKit 2 text view. Both views are attributes laid over the same text: Read hides marks by drawing them tiny and clear, and lines table cells up by kerning the hidden pipe before each one. The grid is drawn behind the text.
 - **Uploads.** R2's S3-compatible API, signed with AWS Signature V4 in the app (tested against Amazon's published example). No SDK.
 - **git.** The system `git`, run as a subprocess, with prompts turned off.
-- **Dependencies.** One Swift package, [Yams](https://github.com/jpsim/Yams), for YAML. Photos use ImageIO and `cwebp`; audio length uses AVFoundation.
+- **Updates.** [Sparkle](https://sparkle-project.org) reads `appcast.xml` from the latest GitHub release and installs the zip it names, if it's signed with the release key. Every release needs both files attached, or Check for Updates fails. Off under `swift run`, which has no app to update.
+- **Dependencies.** Two Swift packages: [Yams](https://github.com/jpsim/Yams), for YAML, and Sparkle, for updates. Photos use ImageIO and `cwebp`; audio length uses AVFoundation.
 
 Keystatic's `itemLabel` functions can't be read from the config, so lists use the first text field as each item's title.
 
@@ -56,6 +57,7 @@ Keystatic's `itemLabel` functions can't be read from the config, so lists use th
 | `Git.swift`, `PublishSheet.swift` | Changes, diffs, commit and push |
 | `BuildWatch.swift` | The build after a push, from GitHub's checks |
 | `ListFilter.swift`, `ListSort.swift`, `ListSearch.swift`, `NewEntry.swift` | The list filter and its menu, the list order, the search field and new entries |
+| `Updates.swift` | Check for Updates and its setting |
 | `Subprocess.swift` | Running Node, git and `cwebp` |
 
 ## The icon

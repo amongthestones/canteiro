@@ -30,7 +30,7 @@ It started as the editor for one site and is in daily use there, but nothing abo
 
 ## Install
 
-Download `Canteiro-<version>.zip` from [Releases](https://github.com/amongthestones/canteiro/releases/latest), unzip it, and move `Canteiro.app` to Applications. It's signed and notarized, so it opens like any other app. There are no automatic updates yet; what's new in each version is in the [changelog](CHANGELOG.md).
+Download `Canteiro-<version>.zip` from [Releases](https://github.com/amongthestones/canteiro/releases/latest), unzip it, and move `Canteiro.app` to Applications. It's signed and notarized, so it opens like any other app. After that, Canteiro › Check for Updates… installs new versions (0.1.0 doesn't have it, so replace that one by hand). What's new in each version is in the [changelog](CHANGELOG.md).
 
 To make it from the sources instead (Xcode 26 or its command line tools):
 
@@ -68,7 +68,7 @@ No Keystatic site of your own yet? The [demo site](demo/README.md) has one of ev
 - **Mac only.** The inbox is the way to write on a phone.
 - **Some fields are shown but not edited:** Keystatic's `document` and other rich-content fields, and image and file fields inside a list.
 
-Canteiro sends nothing anywhere except your files to your own R2 bucket and your commits to your own git remote. No analytics, no crash reports, no account.
+Canteiro sends nothing anywhere except your files to your own R2 bucket and your commits to your own git remote. No analytics, no crash reports, no account. It asks GitHub whether there's a new version only when you choose Check for Updates…, or once a day if you turn that on in Settings.
 
 ## Roadmap
 

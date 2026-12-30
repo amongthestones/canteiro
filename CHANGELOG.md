@@ -4,6 +4,8 @@ What changed in each version of Canteiro, newest first. Downloads are on [Releas
 
 ## Unreleased
 
+- Canteiro can update itself. Canteiro › Check for Updates… shows what's new and installs it. To have it look once a day, turn on Check for updates automatically in Settings › General; it's off until you do. Version 0.1.0 can't do this, so get this version by hand.
+- Quitting right after typing saves the last words. Before, a quit within a second of the last key could lose them.
 - An entry with a title and a body now reads as a page: a large title with its address under it, then one line with the draft status, date and tags, then the text. The other fields are in an inspector on the right (⌥⌘I), which each collection keeps open or closed. Its button shows how many fields need attention, such as an empty required one.
 - In the inspector, help text and character counts show only for the field you're in, or when the text is too long. An episode's audio shows as its file name and length, with Edit URL and Copy URL.
 - A shorter toolbar that fits the smallest window: Publish is a labeled button at the end, gray when there's nothing to publish; Sort and Filter are one menu; Search (⌥⌘F) opens a field over the list.

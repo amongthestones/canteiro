@@ -94,6 +94,7 @@ private struct GeneralSettings: View {
                 inboxSection
             }
             tools
+            UpdatesSection()
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
