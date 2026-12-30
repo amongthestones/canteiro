@@ -1,7 +1,8 @@
+import AppKit
 import SwiftUI
 
 /// Saves an editor's changes a moment after typing stops, on ⌘S, and when
-/// the editor closes, the way iA Writer does. Shows a bar when the file
+/// the editor closes or Canteiro quits, the way iA Writer does. Shows a bar when the file
 /// changed on disk or couldn't be written.
 struct Autosave: ViewModifier {
     @Environment(SiteStore.self) private var store
@@ -21,6 +22,10 @@ struct Autosave: ViewModifier {
             .onChange(of: data) { schedule() }
             .onChange(of: text) { schedule() }
             .onDisappear { saveNow() }
+            // Quitting, or an update restarting the app, doesn't close the editor first.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                saveNow()
+            }
             .focusedSceneValue(\.saveEntry, saveNow)
     }
 
